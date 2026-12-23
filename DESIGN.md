@@ -1,92 +1,65 @@
-# Novel Saya: arah desain
+# Novel Reader: arah desain
 
-Dipilih pemilik 2026-12-23: gaya **majalah fantasi**. Tiap novel punya warna sendiri, nomor bab tampil besar, dan halaman baca tetap tenang. Rincian di bawah adalah usulan Claude dari arah itu.
+Sumber utama: rancangan Stitch pilihan pemilik (`stitch_novel_reader_ui_ux_redesign`, 2026-12-23), gaya **editorial fantasi**. Dokumen ini mencatat token dan aturan yang dipakai di kode. Pemetaan layar dan penyesuaiannya ada di [`docs/platform.md`](docs/platform.md).
 
-**Design Read:** aplikasi baca pribadi untuk satu orang yang membaca lama di HP, bergaya majalah fiksi.
+**Design Read:** aplikasi baca novel dan komik untuk membaca lama, bergaya majalah fiksi.
 
 **Dial: ENERGY 2 / RHYTHM 2 / MOTION 1**
 
 ## Ciri khas
 
-Nomor bab besar dengan huruf sempit, memakai warna novelnya. Muncul di rak buku, halaman novel, dan pembuka setiap bab. Isinya nyata: nomor itu memberi tahu posisi baca.
+Nomor bab besar berhuruf sempit dengan warna karyanya. Muncul di Pustaka, halaman karya, dan pembuka tiap bab. Isinya nyata: nomor itu memberi tahu posisi baca.
 
 ## Warna
+
+Nilainya harus sama di `src/app/globals.css` dan `src/lib/theme.ts`. Tes `theme.test.ts` memeriksa kesamaannya dan menghitung kontras semua pasangan teks dan latar, minimal 4,5:1.
 
 | Token | Terang | Gelap | Dipakai untuk |
 |---|---|---|---|
 | `--bg` | `#F3F5F2` | `#12171A` | latar |
-| `--surface` | `#E6EAE4` | `#1D2428` | input, panel, baris aktif |
+| `--surface` | `#E6EAE4` | `#1D2428` | sidebar, sampul yang belum dimuat |
+| `--elevated` | `#FAFBF9` | `#242D32` | kartu, input, tombol kedua |
+| `--soft` | `#DCE9E0` | `#1C3B28` | lencana dan pilihan aktif |
 | `--ink` | `#1A201D` | `#D6DCD8` | teks |
 | `--muted` | `#55605A` | `#98A39D` | teks sekunder |
+| `--outline`, `--line` | `#C5CDC3`, `#D8DFD6` | `#323C42`, `#262F34` | tepi dan pemisah |
 
-Warna novel (`--hue`), satu per novel:
+Warna karya (`--hue`), satu per karya:
 
 | Nama | Terang | Gelap |
 |---|---|---|
-| lumut | `#2A6240` | `#8CCB9F` |
-| bata | `#9A3526` | `#F0A08E` |
+| lumut (juga warna utama aplikasi) | `#2A6240` | `#7EB88F` |
+| bata (juga warna galat dan hapus) | `#9A3526` | `#F0A08E` |
 | tembaga | `#7E500C` | `#E0B263` |
 | nila | `#34468F` | `#A8B7F2` |
 | laut | `#0C5F69` | `#7CCAD3` |
 | plum | `#752B59` | `#E6A5CA` |
 
-- Kontras sudah dihitung: semua pasangan teks dan latar minimal 5,4:1.
-- Halaman novel dan halaman baca hanya memakai satu warna novel. Rak buku boleh menampilkan beberapa, karena warna itulah penanda novelnya.
-- `--hue` hanya untuk nomor bab, tombol utama, dan fokus keyboard. Teks bacaan selalu `--ink`.
-- Halaman tanpa novel (login, pengaturan) memakai `--ink` untuk tombol utama.
-- Status gagal disampaikan dengan kata, bukan warna saja.
+- Halaman karya dan halaman baca hanya memakai satu warna karya. Daftar boleh menampilkan beberapa, karena warna itu penandanya.
+- Teks bacaan selalu `--ink`. Pembaca bisa mematikan warna karya di Pengaturan.
+- Galat disampaikan dengan kata, bukan warna saja.
 
 ## Huruf
 
-- **Literata** untuk teks bacaan: dirancang untuk membaca buku di layar.
-- **Sofia Sans Extra Condensed** untuk nomor bab dan judul: nomor empat digit tetap muat besar di layar HP.
-- **Sofia Sans** untuk tombol dan label: satu keluarga dengan huruf judul.
-- Ukuran baca awal 19px, bisa diatur 16 sampai 26px. Jarak baris awal 1,7. Lebar teks maksimal 66 karakter.
-- Tanpa huruf kapital renggang dan tanpa monospace.
+- **Sofia Sans Extra Condensed** untuk judul dan nomor bab.
+- **Sofia Sans** untuk tombol, label, dan navigasi.
+- **Literata** untuk teks bacaan dan sinopsis.
+- Ukuran mengikuti skala Stitch dan ditulis sebagai token (`text-display-lg`, `text-headline-md`, `text-body`, dan seterusnya).
+- Bacaan awal 19px dan bisa diatur, begitu juga jarak baris, lebar kolom, dan jenis hurufnya.
 
-## Bentuk dan jarak
+## Bentuk dan susunan
 
-- Radius: 4px untuk tombol dan input, 0 untuk yang lain. Kesan cetakan, bukan kartu.
-- Tanpa bayangan, gradien, blur, atau glow. Pemisah memakai jarak dan garis tipis.
-- Skala jarak: 4, 8, 16, 24, 40, 64px.
-- Tidak ada library ikon. Tombol memakai kata: "Tambah", "Pengaturan", "Aa", "EN". Ini menggantikan simbol di sketsa dokumen desain.
-- Gerak hanya pada hover, fokus, dan tekan.
-
-## Layar (lebar HP)
-
-Rak buku, dengan novel yang terakhir dibaca sebagai fokus:
-
-```
-Novel Saya              Tambah   Pengaturan
-
-12        I Picked Up a Grimoire
-          and Became a Wizard
-          Bab 12 dari 143
-          [ Lanjut bab 12 ]
-
--------------------------------------------
-3    A Hotelier's Guide to...        Lanjut
-     Bab 3 dari 5
-```
-
-Halaman baca, dengan teks sebagai fokus:
-
-```
-Grimoire                        Aa      EN
--------------------------------------------
-12
-Judul bab yang sudah diterjemahkan
-
-Paragraf ...
-
-Paragraf ...
-
-Bab 11                              Bab 13
-```
+- Radius 4px untuk tombol, input, kartu, dan sampul. Tanpa bayangan, gradien, blur, atau glow. Pemisah memakai garis tipis dan jarak.
+- Skala jarak kelipatan 4px, sesuai Stitch.
+- **Desktop (1024px ke atas):** sidebar 240px, isi maksimal 1152px, lebih sempit untuk halaman yang sederhana. **Tablet dan ponsel:** kepala halaman dan navigasi bawah. Halaman baca tidak memakai keduanya.
+- Tinggi kontrol mengikuti Stitch untuk mouse, dan minimal 44px untuk layar sentuh (`@media (pointer: coarse)`).
+- Sampul berasio 2:3. Halaman komik selalu memakai rasio aslinya.
+- Ikon adalah SVG di dalam aplikasi. Tombol yang hanya berisi ikon punya nama untuk pembaca layar.
+- Gerak hanya pada hover, fokus, dan panel yang terbuka. Semuanya mati kalau perangkat meminta gerak dikurangi.
 
 ## Kata-kata
 
-- Bahasa Indonesia sehari-hari. Tombol menyebut tindakannya: "Lanjut bab 12", "Ambil novel", "Coba terjemahkan lagi".
+- Bahasa Indonesia sehari-hari. Tombol menyebut tindakannya: "Lanjut membaca", "Simpan ke Pustaka", "Setujui dan terbitkan".
 - Pesan galat menyebut apa yang gagal dan langkah berikutnya.
 - Tanpa tanda pisah panjang dan tanpa emoji.
-- Tidak ada logo. Nama aplikasi ditulis sebagai teks "Novel Saya".
+- Data yang tidak ada ditulis "Tidak dicantumkan sumber" atau tidak ditampilkan. Tidak ada isi karangan.

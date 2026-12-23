@@ -234,3 +234,17 @@ Setelah tahap 1, situsnya sudah bisa dipakai membaca. Daftar istilah otomatis su
 ## 13. Diserahkan ke pembuat
 
 Library komponen dan ORM, warna dan font, bentuk persis prompt, struktur folder, dan detail animasi.
+
+## 14. Perluasan menjadi platform (2026-12-23)
+
+Permintaan pemilik setelah tahap 1: tampilan Stitch, novel dan komik, akun pembaca, halaman kelola, serta terjemahan yang ditinjau. Rinciannya ada di [`docs/platform.md`](../../platform.md). Bagian ini mencatat hal di atas yang berubah.
+
+| Bagian | Dulu | Sekarang |
+|---|---|---|
+| 1, 2 | satu orang | admin dan pembaca, dengan pendaftaran yang bisa ditutup |
+| 4 | rak buku, novel, baca, tambah, pengaturan | 28 halaman menurut rancangan Stitch |
+| 5 | bab diterjemahkan saat pemilik membukanya | sama, tetapi hanya untuk admin, hanya untuk karya yang izinnya tercatat, dan menunggu tinjauan sebelum terlihat pembaca |
+| 6 | HangulPlanet mengambil teks bab | hanya metadata dan tautan, sampai admin mencatat izin |
+| 6 | tombol browser untuk Sakuraze (tahap 2) | tidak dibuat; Sakuraze tetap tidak pernah diakses |
+| 7 | 8 tabel | ditambah 17 tabel lewat migrasi `0001_platform` |
+| 9 | backup database | sama; folder gambar perlu dicadangkan sendiri |

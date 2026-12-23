@@ -1,5 +1,7 @@
 # Delivery Gate tahap 1
 
+> Catatan untuk versi satu pengguna sebelum perluasan. Keadaan terbaru ada di [`gate-platform.md`](gate-platform.md).
+
 Tanggal: 2026-12-23. Mode antislop: during. Arah: `DESIGN.md`.
 
 **Design Read:** aplikasi baca pribadi untuk satu orang yang membaca lama di HP, bergaya majalah fiksi. **Dial: ENERGY 2 / RHYTHM 2 / MOTION 1.**
