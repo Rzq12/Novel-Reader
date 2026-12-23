@@ -59,6 +59,11 @@ export function getApiKey(db: Db, secret: string): string | null {
   }
 }
 
+/** Setelah APP_SECRET berganti, kunci lama tidak berguna. Dihapus supaya aplikasi meminta kunci baru. */
+export function dropUnreadableApiKey(db: Db, secret: string): void {
+  if (getApiKey(db, secret) === null) db.delete(settings).where(inArray(settings.key, ['apiKey'])).run();
+}
+
 export function saveSettings(db: Db, secret: string, patch: SettingsPatch): void {
   writeTx(db, () => {
     for (const key of KEYS) if (patch[key] !== undefined) writeSetting(db, key, JSON.stringify(patch[key]));

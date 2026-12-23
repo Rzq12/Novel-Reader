@@ -49,11 +49,24 @@ function parseTerms(text: string): TermDraft[] {
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 const normal = (text: string): string => plainText(text).replace(/\s+/g, ' ').trim().toLowerCase();
 
+const pattern = (list: string) => new RegExp(`\\b(?:${list.replaceAll(' ', '|')})\\b`, 'g');
+const ENGLISH = pattern(
+  'the and of to was were he she his her him that it with had have has you your is are for not but my they their them this from be been would could what who which when there an at by on if we i me did do in into',
+);
+const INDONESIAN = pattern(
+  'yang dan di ke dari itu ini tidak tak aku kamu saya kau dia ia mereka kami kita dengan untuk pada adalah akan sudah telah sedang seperti karena saat ketika tapi tetapi bisa hanya lagi juga ada atau jika kalau oleh dalam lebih apa siapa bukan belum pun para sebuah seorang',
+);
+/** Berdasarkan kata umum tiap bahasa. Nama jurus Inggris di dalam kalimat Indonesia tidak dihitung Inggris. */
+function isEnglish(text: string): boolean {
+  const english = text.match(ENGLISH)?.length ?? 0;
+  return english >= 2 && english > 2 * (text.match(INDONESIAN)?.length ?? 0);
+}
+
 /** Menolak hasil yang belum diterjemahkan atau diringkas, walaupun nomornya lengkap. */
 export function checkAgainstSource(src: string[], out: string[]): void {
   const long = src.map((text, i) => [normal(text), normal(out[i] ?? '')] as const).filter(([text]) => words(text) >= 6);
-  const same = long.filter(([a, b]) => a === b).length;
-  if (long.length > 0 && same / long.length > 0.3) throw new AiOutputError('AI mengembalikan teks yang belum diterjemahkan.');
+  const untranslated = long.filter(([a, b]) => a === b || isEnglish(b)).length;
+  if (long.length > 0 && untranslated / long.length > 0.3) throw new AiOutputError('AI mengembalikan teks yang belum diterjemahkan.');
 
   const size = (list: string[]) => list.reduce((sum, text) => sum + normal(text).length, 0);
   if (size(src) >= 200 && size(out) < size(src) * 0.6) throw new AiOutputError('Hasil AI terlalu ringkas dibanding aslinya.');

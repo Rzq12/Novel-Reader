@@ -87,6 +87,10 @@ export const fail = (db: Db, id: number, message: string): void =>
 export const defer = (db: Db, id: number, runAfter: Date): void =>
   void db.update(jobs).set({ status: 'queued', runAfter: runAfter.getTime() }).where(eq(jobs.id, id)).run();
 
+/** Pekerjaan yang ditunda, misalnya karena batas harian, boleh dicoba sekarang. */
+export const releaseDeferred = (db: Db, lane: Lane): void =>
+  void db.update(jobs).set({ runAfter: 0 }).where(and(eq(jobs.lane, lane), eq(jobs.status, 'queued'))).run();
+
 /** Dipanggil saat worker menyala: pekerjaan yang terputus dikerjakan ulang. */
 export const requeueRunning = (db: Db): number =>
   db.update(jobs).set({ status: 'queued' }).where(eq(jobs.status, 'running')).run().changes;

@@ -4,10 +4,12 @@ import type { Db } from '@/lib/db/client';
 import { chapters, jobs } from '@/lib/db/schema';
 import { usedToday } from '@/lib/jobs/quota';
 import { getLane } from '@/lib/jobs/lanes';
+import { claimNext, defer, enqueue } from '@/lib/jobs/queue';
 import { getModelTest, startModelTest, testableChapters } from '@/lib/model-test';
 import { getApiKey, getSettings, saveSettings } from '@/lib/settings';
 import { applySettings } from '@/lib/settings-form';
 import { stopLane } from '@/lib/jobs/lanes';
+import { nextWibMidnight } from '@/lib/time';
 import { createWorker } from '@/worker/worker';
 import { SECRET, seedChapters, seedNovel, T0, testDb } from '../helpers/db';
 import { goodAnswer, startFakeAi } from '../helpers/fake-ai';
@@ -71,6 +73,14 @@ test('kuota habis: uji menunggu dan diberi keterangan', async () => {
 
 test('hanya bab yang teksnya sudah ada yang bisa diuji', () =>
   expect(testableChapters(db)).toEqual([{ id: chapterId, label: 'Novel contoh, bab 1' }]));
+
+test('menaikkan batas harian melanjutkan bab yang ditunda ke besok', () => {
+  enqueue(db, { type: 'translate_chapter', targetId: chapterId, priority: 0 });
+  defer(db, claimNext(db, 'ai', T0)!.id, nextWibMidnight(T0));
+  expect(claimNext(db, 'ai', T0)).toBeNull();
+  applySettings(db, SECRET, { dailyLimit: 200 });
+  expect(claimNext(db, 'ai', T0)?.targetId).toBe(chapterId);
+});
 
 test('menyimpan pengaturan melanjutkan jalur AI yang berhenti dan menjaga API key', () => {
   stopLane(db, 'ai', 'API key ditolak.');

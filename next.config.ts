@@ -11,7 +11,8 @@ const config: NextConfig = {
         { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
-        { key: 'Referrer-Policy', value: 'no-referrer' },
+        // Bukan no-referrer: peramban lalu mengirim `Origin: null` dari formulir, dan Next.js menolaknya.
+        { key: 'Referrer-Policy', value: 'same-origin' },
       ],
     },
   ],

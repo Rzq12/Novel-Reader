@@ -150,12 +150,21 @@ test('bab berikutnya sudah siap, dan posisi berlanjut di perangkat lain', async 
   await use(second.getByRole('link', { name: 'Lanjut bab 2' }), second);
   await expect(paragraph(last, second)).toBeInViewport();
   expect(Math.abs((await topOf(last, second)) - 56)).toBeLessThanOrEqual(2);
+
+  // Perangkat kedua maju ke bab 3. Tab lama yang dimuat ulang di bab 2 tidak boleh menggesernya.
+  const openedOn = (target: Page) => target.waitForResponse((r) => r.url().endsWith('/open') && r.ok());
+  const third = openedOn(second);
+  await use(second.getByRole('link', { name: 'Bab 3' }), second);
+  await third;
+  const reloaded = openedOn(page);
+  await page.reload();
+  await reloaded;
   await other.close();
 
   await use(link('Novel Contoh'));
   await expect(page.getByRole('heading', { name: '120 bab' })).toBeVisible();
   await use(link('Novel Saya'));
-  await expect(page.getByText('Bab 2 dari 120 bab')).toBeVisible();
+  await expect(page.getByText('Bab 3 dari 120 bab')).toBeVisible();
   await inspect('rak');
 });
 
@@ -205,6 +214,17 @@ test('alamat yang salah dijelaskan', async () => {
   problems.length = before; // Browser selalu mencatat jawaban 404 sebagai galat.
   await use(link('Kembali ke rak buku'));
   await expect(page.getByRole('heading', { name: 'Novel Saya' })).toBeVisible();
+});
+
+test('login berhasil walau JavaScript belum siap', async ({ browser }) => {
+  const { baseURL } = test.info().project.use;
+  const plain = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const early = await plain.newPage();
+  await early.goto('/login');
+  await early.getByLabel('Kata sandi').fill(PASSWORD);
+  await early.getByRole('button', { name: 'Masuk' }).click();
+  await expect(early.getByRole('heading', { name: 'Novel Saya' })).toBeVisible();
+  await plain.close();
 });
 
 test('tanpa login, isi tidak bocor', async ({ browser }) => {

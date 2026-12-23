@@ -3,12 +3,12 @@ import { writeTx, type Db } from '../db/client';
 import { sessions } from '../db/schema';
 import { readSetting, writeSetting } from '../settings';
 
-const KEY = 'adminPasswordHash';
+export const PASSWORD_KEY = 'adminPasswordHash';
 const derive = (password: string, salt: Buffer) =>
   scryptSync(password, salt, 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
 
 export function verifyPassword(db: Db, password: string): boolean {
-  const [salt, hash] = (readSetting(db, KEY) ?? '').split('.').map((p) => Buffer.from(p, 'base64url'));
+  const [salt, hash] = (readSetting(db, PASSWORD_KEY) ?? '').split('.').map((p) => Buffer.from(p, 'base64url'));
   if (!salt?.length || hash?.length !== 32) return false;
   return timingSafeEqual(derive(password, salt), hash);
 }
@@ -19,7 +19,7 @@ export function syncAdminPassword(db: Db, password: string): void {
   const salt = randomBytes(16);
   const value = `${salt.toString('base64url')}.${derive(password, salt).toString('base64url')}`;
   writeTx(db, () => {
-    writeSetting(db, KEY, value);
+    writeSetting(db, PASSWORD_KEY, value);
     db.delete(sessions).run();
   });
 }

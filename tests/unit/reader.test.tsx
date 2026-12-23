@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { useLayoutEffect, type ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Reader } from '@/components/reader/reader';
 import { DEFAULT_PREFS } from '@/lib/prefs';
@@ -83,6 +84,49 @@ test('bab dibuka sekali lewat POST, dan hanya kalau tabnya terlihat', async () =
   await act(async () => visibility('visible'));
   await tick(0);
   expect(calls).toEqual([{ url: '/api/chapters/7/open', method: 'POST', body: null }]);
+});
+
+test('kalau pembukaan bab gagal, dicoba lagi sampai berhasil', async () => {
+  const answer = globalThis.fetch;
+  let down = true;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const res = await answer(url, init);
+    if (down) throw new TypeError('Failed to fetch');
+    return res;
+  });
+  render(view({}));
+  await tick(0);
+  await tick(5000);
+  expect(calls.map((c) => c.url)).toEqual(['/api/chapters/7/open', '/api/chapters/7/open']);
+  expect(screen.getByText(/Server tidak menjawab/)).toBeDefined();
+  down = false;
+  await tick(5000);
+  await tick(5000);
+  expect(calls.map((c) => c.url.split('/').at(-1))).toEqual(['open', 'open', 'open', 'state']);
+});
+
+test('halaman yang dimuat ulang tidak mengaku baru dibuka', async () => {
+  const load = async (type: string) => {
+    const container = document.body.appendChild(document.createElement('div'));
+    calls = [];
+    Object.defineProperty(performance, 'getEntriesByType', { value: () => [{ type }], configurable: true });
+    container.innerHTML = renderToString(view({}));
+    const { unmount } = render(view({}), { container, hydrate: true });
+    await tick(0);
+    unmount();
+    return calls[0]!.body;
+  };
+  expect(await load('navigate')).toBeNull();
+  expect(await load('reload')).toEqual({ restored: true });
+  expect(await load('back_forward')).toEqual({ restored: true });
+  // Tab yang dibuang peramban untuk menghemat memori, lalu dibuka lagi.
+  Object.defineProperty(document, 'wasDiscarded', { value: true, configurable: true });
+  expect(await load('navigate')).toEqual({ restored: true });
+  // Pindah bab di dalam aplikasi adalah pembukaan baru, walau dokumennya dulu dimuat ulang.
+  calls = [];
+  render(view({}));
+  await tick(0);
+  expect(calls[0]!.body).toBeNull();
 });
 
 test('teks Inggris tetap tampil sampai pemilik menekan tombol', async () => {

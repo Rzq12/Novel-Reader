@@ -102,7 +102,7 @@ Base URL, API key, model utama, model cadangan, batas harian (awal: 100 bab), ju
 ### Kapan bab diterjemahkan
 
 1. Pemilik membuka bab N.
-2. Bab N masuk antrean paling depan, lalu bab N+1 sampai N+5. Yang sudah selesai dilewati.
+2. Bab N masuk antrean paling depan, lalu bab N+1 sampai N+5. Yang sudah selesai dilewati. Bab yang hanya disiapkan dari posisi sebelumnya dan belum dikerjakan dibatalkan, supaya melihat-lihat tidak menghabiskan kuota.
 3. Worker mengambil teks kalau belum ada, lalu menerjemahkan.
 
 Terjemahan dikerjakan satu per satu, berurutan per novel, supaya daftar istilah dari bab sebelumnya bisa dipakai.
@@ -129,7 +129,7 @@ Yang diminta kembali: paragraf dengan nomor yang sama, diikuti bagian istilah ba
 2. Pindah ke model cadangan. **[usulan]** Aturan ulangnya sama.
 3. Kalau tetap gagal, teks Inggris tampil dengan tanda "belum diterjemahkan" dan tombol coba lagi.
 
-**[usulan]** Gangguan koneksi atau pembatasan dari server AI (429, 5xx) tidak dihitung sebagai percobaan. Antrean berhenti sebentar lalu lanjut, dengan jeda yang makin panjang.
+**[diubah setelah tinjauan kode]** Gangguan koneksi atau pembatasan dari server AI (429, 5xx) di model utama diulang dua kali dengan jeda pendek, lalu pindah ke model cadangan. Kalau model terakhir juga terganggu, antrean berhenti sebentar lalu lanjut, dengan jeda yang makin panjang (paling lama 30 menit). Setelah enam kali, bab itu ditandai gagal supaya bab lain tetap jalan. Aturan enam kali ini juga berlaku untuk pengambilan dari HangulPlanet.
 
 ### Batas harian
 
@@ -196,7 +196,7 @@ Paragraf disimpan sebagai teks dengan tanda tebal/miring saja. HTML dari sumber 
 ## 8. Keamanan
 
 - Satu akun. Semua halaman dan API wajib login, kecuali halaman login dan pemeriksaan kesehatan.
-- **[usulan]** Kata sandi awal diisi lewat environment di Dokploy dan disimpan sebagai hash. Percobaan login dibatasi.
+- **[usulan]** Kata sandi awal diisi lewat environment di Dokploy dan disimpan sebagai hash. Percobaan login dibatasi 5 kali per alamat dan 30 kali gabungan dalam 15 menit. Batas gabungan tidak berlaku untuk perangkat yang pernah berhasil masuk, supaya orang lain tidak bisa mengunci pemilik.
 - Cookie sesi `HttpOnly`, `Secure`, `SameSite=Lax`.
 - API key dienkripsi dengan kunci dari environment, dan tidak pernah ditampilkan lagi setelah disimpan.
 - Server hanya mengambil alamat `https://hangulplanet.com/novel/...`, termasuk setelah redirect.

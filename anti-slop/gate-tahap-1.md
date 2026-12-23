@@ -73,7 +73,7 @@ Semua YA. Yang belum tercakup di atas: tanpa emoji, tanpa titik status, tanpa ga
 
 | Kontrol | Yang terjadi |
 |---|---|
-| Masuk | sandi salah ditolak dengan pesan, sandi benar membuka rak |
+| Masuk | sandi salah ditolak dengan pesan, sandi benar membuka rak, juga saat JavaScript belum siap |
 | Tambah novel, Ambil novel | tautan salah dijelaskan dan isian tetap ada; tautan benar membuka novel dan mengambil 120 bab |
 | Perbarui daftar bab | muncul keterangan mengambil, lalu hilang setelah selesai |
 | 101 sampai 120, 1 sampai 100 | daftar bab berganti |
@@ -82,7 +82,7 @@ Semua YA. Yang belum tercakup di atas: tanpa emoji, tanpa titik status, tanpa ga
 | EN | bahasa berganti, paragraf bergeser paling banyak 2px |
 | Aa: tema, ukuran, jarak baris, Tutup, Escape | berlaku langsung, bertahan setelah dimuat ulang, fokus kembali ke tombol |
 | Bab 2, Bab 1234, Daftar bab, judul novel | pindah ke halaman yang benar |
-| Posisi baca di browser kedua | paragraf yang sama, selisih paling banyak 2px |
+| Posisi baca di browser kedua | paragraf yang sama, selisih paling banyak 2px; tab lama yang dimuat ulang tidak menggeser posisi terbaru |
 | Coba lagi (situs menolak) | pemberitahuan hilang dan pengambilan dilanjutkan |
 | Buka rak buku, Buka pengaturan | membuka halaman yang benar |
 | Coba ambil lagi, Coba terjemahkan lagi | bab diambil atau diterjemahkan ulang |
@@ -94,4 +94,4 @@ Semua YA. Yang belum tercakup di atas: tanpa emoji, tanpa titik status, tanpa ga
 
 **Diperiksa dari kode saja, tidak diklik:** "Muat ulang" di halaman galat server (`src/app/error.tsx`), karena galatnya tidak bisa dipicu tanpa merusak aplikasi, dan "Buka rak buku" di halaman perbandingan saat belum ada bab.
 
-Hasil: `./e2e` 31 dari 31 lulus, `./dev npm run check` 237 dari 237 lulus. Tidak ada galat console dan tidak ada permintaan ke situs lain.
+Hasil setelah perbaikan dari tinjauan kode: `./e2e` 33 dari 33 lulus, `./dev npm run check` 254 dari 254 lulus. Tidak ada galat console dan tidak ada permintaan ke situs lain.

@@ -49,6 +49,16 @@ test('hasil yang masih Inggris ditolak', () => {
   expect(() => checkAgainstSource(EN_20, EN_20)).toThrow(AiOutputError);
   expect(() => checkAgainstSource(EN_20, [...EN_20.slice(0, 8), ...ID_20.slice(8)])).toThrow(AiOutputError);
 });
+test('hasil Inggris yang sedikit berbeda dari aslinya tetap ditolak', () => {
+  const src = EN_20.map((text) => `“${text}” She didn’t answer…`);
+  const echoed = EN_20.map((text) => `"${text.replace('slowly', 'quietly')}" She didn't answer...`);
+  expect(() => checkAgainstSource(src, echoed)).toThrow('belum diterjemahkan');
+  expect(() => checkAgainstSource(src, [...echoed.slice(0, 8), ...ID_20.slice(8).map((t) => `${t} Dia tidak menjawab.`)])).toThrow(AiOutputError);
+});
+test('istilah Inggris di dalam kalimat Indonesia diterima', () =>
+  expect(() =>
+    checkAgainstSource(EN_20, EN_20.map((_, i) => `Dia memakai Sword of the North dan Blessing of the Moon untuk ke-${i} kalinya.`)),
+  ).not.toThrow());
 test('hasil yang terlalu ringkas ditolak', () =>
   expect(() => checkAgainstSource(EN_20, EN_20.map(() => 'Dia ke gerbang.'))).toThrow(AiOutputError));
 test('terjemahan wajar diterima', () => expect(() => checkAgainstSource(EN_20, ID_20)).not.toThrow());

@@ -25,8 +25,9 @@ Satu container berisi web dan worker. Kalau salah satu mati, container ikut berh
 | `DATA_DIR` | sudah terisi `/data` di image |
 
 - Pasang volume di `/data`. Database, backup harian, dan pengaturan ada di sana.
-- Jalankan **satu container saja**. Saat memperbarui, hentikan yang lama dulu sebelum yang baru menyala.
+- Jalankan **satu container saja**. Saat memperbarui, hentikan yang lama dulu sebelum yang baru menyala. Di Dokploy, isi Update Config dengan `"Order": "stop-first"`, karena bawaannya kebalikannya.
 - Situs harus dibuka lewat HTTPS, karena cookie login menolak HTTP biasa.
+- Login dibatasi 5 kali salah per alamat dan 30 kali salah gabungan dalam 15 menit. Perangkat yang pernah masuk tidak terkena batas gabungan.
 - Mengganti `ADMIN_PASSWORD` mengeluarkan semua perangkat. Mengganti `APP_SECRET` membuat API key harus diisi ulang.
 - API key dan model AI diisi di halaman **Pengaturan**, bukan lewat variabel.
 

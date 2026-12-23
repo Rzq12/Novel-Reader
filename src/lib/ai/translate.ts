@@ -1,4 +1,5 @@
-import { AiModelError, AiOutputError, chat, type AiConfig } from './client';
+import { setTimeout as delay } from 'node:timers/promises';
+import { AiModelError, AiOutputError, AiTransientError, chat, type AiConfig } from './client';
 import { buildMessages } from './prompt';
 import { checkAgainstSource, chunk, parseResponse, type TermDraft } from './response';
 
@@ -19,10 +20,13 @@ export interface Translation {
 /** Percobaan per model untuk satu bagian bab. */
 const ATTEMPTS = 3;
 export const TAIL = 3;
+const RETRY_DELAY = 5000;
+/** Kalau model diminta menunggu lebih lama dari ini, langsung pindah ke model berikutnya. */
+const MAX_WAIT = 30_000;
 
 /**
- * Menerjemahkan satu bab. Hasil yang tidak lengkap diulang, lalu pindah ke model berikutnya.
- * Gangguan sementara dan penolakan API key diteruskan ke pemanggil.
+ * Menerjemahkan satu bab. Hasil yang tidak lengkap atau gangguan diulang, lalu pindah ke model berikutnya.
+ * Gangguan di model terakhir dan penolakan API key diteruskan ke pemanggil.
  */
 export async function translateChapter(
   cfg: AiConfig,
@@ -45,7 +49,8 @@ export async function translateChapter(
       previousTail: part.from === 1 ? input.previousTail : result.paragraphs.slice(-TAIL),
     });
 
-    const done = await firstGood(remaining, async (model) => {
+    const pause = (ms: number) => delay(ms, undefined, { signal });
+    const done = await firstGood(remaining, (i) => pause((cfg.retryDelayMs ?? RETRY_DELAY) * i), async (model) => {
       const { byNumber, terms } = parseResponse(await chat(cfg, { model, messages, signal }), items.map(([n]) => n));
       const out = part.items.map((_, i) => byNumber.get(part.from + i)!);
       checkAgainstSource(part.items, out);
@@ -68,6 +73,7 @@ export async function translateChapter(
 
 async function firstGood<T>(
   models: string[],
+  pause: (failures: number) => Promise<unknown>,
   attempt: (model: string) => Promise<T>,
 ): Promise<{ model: string; value: T }> {
   let last: Error = new AiOutputError('Belum ada model yang dipilih.');
@@ -78,8 +84,14 @@ async function firstGood<T>(
       } catch (error) {
         if (error instanceof AiModelError) {
           // Galat isi dari model lain lebih berguna daripada "model tidak dikenal".
-          if (!(last instanceof AiOutputError) || models[0] === model) last = error;
+          if (last instanceof AiModelError || models[0] === model) last = error;
           break;
+        }
+        if (error instanceof AiTransientError && model !== models.at(-1)) {
+          last = error;
+          if ((error.retryAfterMs ?? 0) > MAX_WAIT) break;
+          if (i < ATTEMPTS - 1) await pause(i + 1);
+          continue;
         }
         if (!(error instanceof AiOutputError)) throw error;
         last = error;

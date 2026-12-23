@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Db } from './db/client';
 import { resumeLane } from './jobs/lanes';
+import { releaseDeferred } from './jobs/queue';
 import { saveSettings, type SettingsPatch } from './settings';
 
 const whole = (min: number, max: number, message: string) =>
@@ -41,5 +42,6 @@ export function parseSettingsForm(form: FormData): { patch: SettingsPatch } | { 
 /** Menyimpan pengaturan dan melanjutkan terjemahan yang berhenti karena pengaturan lama. */
 export function applySettings(db: Db, secret: string, patch: SettingsPatch): void {
   saveSettings(db, secret, patch);
+  releaseDeferred(db, 'ai');
   resumeLane(db, 'ai');
 }

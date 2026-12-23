@@ -1,7 +1,16 @@
 import { expect, test } from 'vitest';
 import { settings } from '@/lib/db/schema';
-import { getApiKey, getSettings, saveSettings } from '@/lib/settings';
+import { dropUnreadableApiKey, getApiKey, getSettings, saveSettings } from '@/lib/settings';
 import { SECRET, testDb } from '../helpers/db';
+
+test('API key yang tidak terbaca lagi dihapus, supaya pemilik diminta mengisinya', () => {
+  const db = testDb();
+  saveSettings(db, SECRET, { apiKey: 'k' });
+  dropUnreadableApiKey(db, SECRET);
+  expect(getSettings(db).hasApiKey).toBe(true);
+  dropUnreadableApiKey(db, `${SECRET}-baru`);
+  expect(getSettings(db).hasApiKey).toBe(false);
+});
 
 test('nilai awal', () => {
   expect(getSettings(testDb())).toMatchObject({

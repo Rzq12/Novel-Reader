@@ -11,7 +11,10 @@ export interface FakeReply {
   status?: number;
   headers?: Record<string, string>;
   text?: string;
-  finish?: string;
+  /** null: tanpa finish_reason, seperti sebagian perantara AI. */
+  finish?: string | null;
+  /** Jeda sebelum tiap potongan, dalam milidetik. */
+  slow?: number;
   /** Putus sambungan setelah mengirim teks. */
   cut?: boolean;
   /** Tidak pernah menjawab. */
@@ -35,10 +38,13 @@ export async function startFakeAi(reply: (req: FakeRequest, index: number) => Fa
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const send = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     const text = r.text ?? '';
-    for (let i = 0; i < text.length; i += 700) send({ choices: [{ delta: { content: text.slice(i, i + 700) } }] });
+    for (let i = 0; i < text.length; i += 700) {
+      if (r.slow) await new Promise((done) => setTimeout(done, r.slow));
+      send({ choices: [{ delta: { content: text.slice(i, i + 700) } }] });
+    }
     if (r.streamError) send({ error: r.streamError });
     if (r.cut) return void setTimeout(() => res.destroy(), 20);
-    send({ choices: [{ delta: {}, finish_reason: r.finish ?? 'stop' }] });
+    if (r.finish !== null) send({ choices: [{ delta: {}, finish_reason: r.finish ?? 'stop' }] });
     res.end('data: [DONE]\n\n');
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));

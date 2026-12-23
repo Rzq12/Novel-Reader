@@ -129,6 +129,38 @@ test('gangguan sementara menjeda jalur makin lama, dan kuota terpotong sekali', 
   expect(getLane(db, 'ai')).toMatchObject({ pausedUntil: 0, notice: null });
 });
 
+test('bab yang selalu mengganggu server akhirnya dilewati, dan bab lain tetap diterjemahkan', async () => {
+  ids = seedChapters(db, novelId, [1, 2]);
+  openChapter(db, id(1));
+  reply = (req) => (req.messages.at(-1)!.content.includes('Text of chapter 1.') ? { status: 503 } : { text: goodAnswer(req) });
+  for (let i = 0; i < 8; i++) {
+    await worker.processNext('ai');
+    clock = Math.max(clock, getLane(db, 'ai').pausedUntil);
+  }
+  expect(chapter(1).translateError).toBe('Server AI sedang sibuk (503).');
+  expect(chapterState(db, id(2))).toBe('diterjemahkan');
+});
+
+test('bab yang selalu gagal dimuat di sumber tidak menahan bab lain', async () => {
+  ids = seedChapters(db, novelId, [1, 2], false);
+  pages = { [`${NOVEL}/chapter-1`]: new SourceTransientError('HangulPlanet sedang bermasalah (500).'), [`${NOVEL}/chapter-2`]: CHAPTER_MIXED };
+  openChapter(db, id(1));
+  for (let i = 0; i < 8; i++) {
+    await worker.processNext('source');
+    clock = Math.max(clock, getLane(db, 'source').pausedUntil);
+  }
+  expect(chapter(1).fetchError).toBe('HangulPlanet sedang bermasalah (500).');
+  expect(chapter(2).paragraphsSrc).not.toBeNull();
+});
+
+test('jeda dari server AI paling lama 30 menit', async () => {
+  ids = seedChapters(db, novelId, [1]);
+  openChapter(db, id(1));
+  reply = () => ({ status: 429, headers: { 'retry-after': '86400' } });
+  await worker.processNext('ai');
+  expect(getLane(db, 'ai').pausedUntil - clock).toBe(1_800_000);
+});
+
 test('jeda mengikuti permintaan server AI', async () => {
   ids = seedChapters(db, novelId, [1]);
   openChapter(db, id(1));

@@ -23,7 +23,7 @@ const run = async (
   over: Partial<TranslateInput> = {},
 ) => {
   ai = await startFakeAi(reply);
-  return translateChapter({ baseUrl: ai.baseUrl, apiKey: KEY }, models, { ...input, ...over });
+  return translateChapter({ baseUrl: ai.baseUrl, apiKey: KEY, retryDelayMs: 1 }, models, { ...input, ...over });
 };
 
 test('terjemahan berhasil dengan model utama', async () => {
@@ -62,8 +62,23 @@ test('semua model tidak dikenal', async () => {
   expect(error.status).toBe(404);
 });
 
+test('model utama terus terganggu: diulang, lalu memakai model cadangan', async () => {
+  const result = await run((req) => (req.model === 'utama' ? { status: 503 } : { text: goodAnswer(req) }));
+  expect(result.model).toBe('cadangan');
+  expect(ai!.requests.map((r) => r.model)).toEqual(['utama', 'utama', 'utama', 'cadangan']);
+});
+
+test('model utama diminta menunggu lama: langsung memakai model cadangan', async () => {
+  await run((req) => (req.model === 'utama' ? { status: 429, headers: { 'retry-after': '3600' } } : { text: goodAnswer(req) }));
+  expect(ai!.requests.map((r) => r.model)).toEqual(['utama', 'cadangan']);
+});
+
+test('model utama terganggu dan model cadangan tidak dikenal: tetap dianggap gangguan sementara', async () => {
+  await expect(run((req) => ({ status: req.model === 'utama' ? 503 : 404 }))).rejects.toThrow(AiTransientError);
+});
+
 test('pembatasan server diteruskan ke worker tanpa diulang', async () => {
-  const error = await run(() => ({ status: 429, headers: { 'retry-after': '90' } })).catch((e) => e);
+  const error = await run(() => ({ status: 429, headers: { 'retry-after': '90' } }), ['utama']).catch((e) => e);
   expect(error).toBeInstanceOf(AiTransientError);
   expect(error.retryAfterMs).toBe(90_000);
   expect(ai!.requests).toHaveLength(1);
@@ -127,4 +142,21 @@ test('pesan galat dari server tampil sebagai kalimat, bukan JSON, dan tanpa API 
     chat({ baseUrl: ai!.baseUrl, apiKey }, { model: 'x', messages: [] }).catch((e: Error) => e.message);
   expect(await send(KEY)).toBe('Server AI menolak model "x" (404): ditolak Bearer ***');
   expect(await send('')).toBe('Server AI menolak model "x" (404): ditolak Bearer');
+});
+
+test('jawaban selesai tanpa finish_reason, atau dengan nama lain, tetap diterima', async () => {
+  for (const finish of [null, 'STOP', 'end_turn']) {
+    await ai?.close();
+    expect((await run((req) => ({ text: goodAnswer(req), finish }), ['utama'])).paragraphs).toHaveLength(2);
+  }
+});
+
+test('AI yang diam dihentikan cepat, AI yang lambat tetapi terus menulis ditunggu', async () => {
+  const text = 'kata '.repeat(1000);
+  ai = await startFakeAi((_, i) => (i === 0 ? { hang: true } : { text, slow: 40 }));
+  const cfg = { baseUrl: ai.baseUrl, apiKey: KEY, idleMs: 150, timeoutMs: 5000 };
+  const started = Date.now();
+  await expect(chat(cfg, { model: 'x', messages: [] })).rejects.toThrow('AI terlalu lama menjawab.');
+  expect(Date.now() - started).toBeLessThan(2000);
+  expect(await chat(cfg, { model: 'x', messages: [] })).toBe(text);
 });

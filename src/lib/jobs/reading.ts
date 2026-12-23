@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm';
 import { writeTx, type Db } from '../db/client';
 import { chapters, jobs } from '../db/schema';
 import { getSettings } from '../settings';
@@ -33,10 +33,13 @@ export function openChapter(db: Db, chapterId: number): void {
       .orderBy(asc(chapters.number))
       .limit(getSettings(db).windowSize)
       .all();
-    db.update(jobs)
-      .set({ priority: LEFTOVER })
-      .where(and(eq(jobs.status, 'queued'), inArray(jobs.type, ['fetch_chapter', 'translate_chapter'])))
+    const waiting = and(eq(jobs.status, 'queued'), inArray(jobs.type, ['fetch_chapter', 'translate_chapter']));
+    // Bab yang hanya disiapkan tetapi tidak jadi didekati dibatalkan, supaya melihat-lihat tidak menghabiskan kuota.
+    const near = [opened, ...ahead].map((c) => c.id);
+    db.delete(jobs)
+      .where(and(waiting, eq(jobs.priority, AHEAD), isNull(jobs.quotaDate), notInArray(jobs.targetId, near)))
       .run();
+    db.update(jobs).set({ priority: LEFTOVER }).where(waiting).run();
     for (const chapter of [opened, ...ahead]) {
       // Bab yang gagal hanya diulang lewat tombol, supaya kuota tidak habis diam-diam.
       if (chapter.translated || chapter.fetchError || chapter.translateError) continue;

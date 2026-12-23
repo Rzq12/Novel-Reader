@@ -100,3 +100,18 @@ test('membuka bab yang tidak ada tidak menambah pekerjaan', () => {
   openChapter(db, 9999);
   expect(db.select().from(jobs).all()).toEqual([]);
 });
+
+test('melihat-lihat banyak bab tidak menghabiskan kuota untuk bab yang tidak dibuka', () => {
+  ids = seedChapters(db, seedNovel(db, 'lain'), Array.from({ length: 60 }, (_, i) => i + 1));
+  for (const n of [1, 10, 20, 30]) openChapter(db, id(n));
+  expect(queued('translate_chapter')).toEqual([1, 10, 20, 30, 31, 32, 33, 34, 35]);
+});
+
+test('bab yang sedang dikerjakan atau sudah memotong kuota tidak dibatalkan', () => {
+  openChapter(db, id(1));
+  claimNext(db, 'ai', T0); // bab 1
+  claimNext(db, 'ai', T0); // bab 2
+  db.update(jobs).set({ quotaDate: '2026-12-23' }).where(eq(jobs.targetId, id(4))).run();
+  openChapter(db, id(9));
+  expect(queued('translate_chapter')).toEqual([1, 2, 4, 9, 10, 11]);
+});

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { syncAdminPassword, verifyPassword } from '@/lib/auth/password';
+import { deviceToken, isKnownDevice } from '@/lib/auth/device';
 import { createSession, readSession } from '@/lib/auth/session';
 import { loginAllowed, recordFailure } from '@/lib/auth/throttle';
 import { sessions, settings } from '@/lib/db/schema';
@@ -54,4 +55,20 @@ test('30 kegagalan dari IP mana pun mengunci semua', () => {
   for (let i = 0; i < 30; i++) recordFailure(db, `10.0.0.${i}`, T0);
   expect(loginAllowed(db, '9.9.9.9', addMinutes(T0, 1))).toBe(false);
   expect(loginAllowed(db, '9.9.9.9', addMinutes(T0, 16))).toBe(true);
+});
+
+test('perangkat yang pernah masuk tidak ikut terkunci oleh percobaan orang lain', () => {
+  const db = testDb();
+  syncAdminPassword(db, 'sandi-panjang');
+  const token = deviceToken(db, 'rahasia');
+  expect(isKnownDevice(db, 'rahasia', token)).toBe(true);
+  for (const wrong of [undefined, '', 'karangan', `${token}x`]) expect(isKnownDevice(db, 'rahasia', wrong)).toBe(false);
+
+  for (let i = 0; i < 30; i++) recordFailure(db, `10.0.0.${i}`, T0);
+  expect(loginAllowed(db, 'perangkat', T0, true)).toBe(true);
+  for (let i = 0; i < 5; i++) recordFailure(db, 'perangkat', T0);
+  expect(loginAllowed(db, 'perangkat', T0, true)).toBe(false);
+
+  syncAdminPassword(db, 'sandi-baru-sekali');
+  expect(isKnownDevice(db, 'rahasia', token)).toBe(false);
 });
