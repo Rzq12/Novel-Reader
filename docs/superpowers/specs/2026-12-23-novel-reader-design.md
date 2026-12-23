@@ -102,7 +102,7 @@ Base URL, API key, model utama, model cadangan, batas harian (awal: 100 bab), ju
 ### Kapan bab diterjemahkan
 
 1. Pemilik membuka bab N.
-2. Bab N masuk antrean paling depan, lalu bab N+1 sampai N+5. Yang sudah selesai dilewati.
+2. Bab N masuk antrean paling depan, lalu bab N+1 sampai N+5. Yang sudah selesai dilewati. Bab yang hanya disiapkan dari posisi sebelumnya dan belum dikerjakan dibatalkan, supaya melihat-lihat tidak menghabiskan kuota.
 3. Worker mengambil teks kalau belum ada, lalu menerjemahkan.
 
 Terjemahan dikerjakan satu per satu, berurutan per novel, supaya daftar istilah dari bab sebelumnya bisa dipakai.
@@ -129,7 +129,7 @@ Yang diminta kembali: paragraf dengan nomor yang sama, diikuti bagian istilah ba
 2. Pindah ke model cadangan. **[usulan]** Aturan ulangnya sama.
 3. Kalau tetap gagal, teks Inggris tampil dengan tanda "belum diterjemahkan" dan tombol coba lagi.
 
-**[usulan]** Gangguan koneksi atau pembatasan dari server AI (429, 5xx) tidak dihitung sebagai percobaan. Antrean berhenti sebentar lalu lanjut, dengan jeda yang makin panjang.
+**[diubah setelah tinjauan kode]** Gangguan koneksi atau pembatasan dari server AI (429, 5xx) di model utama diulang dua kali dengan jeda pendek, lalu pindah ke model cadangan. Kalau model terakhir juga terganggu, antrean berhenti sebentar lalu lanjut, dengan jeda yang makin panjang (paling lama 30 menit). Setelah enam kali, bab itu ditandai gagal supaya bab lain tetap jalan. Aturan enam kali ini juga berlaku untuk pengambilan dari HangulPlanet.
 
 ### Batas harian
 
@@ -196,7 +196,7 @@ Paragraf disimpan sebagai teks dengan tanda tebal/miring saja. HTML dari sumber 
 ## 8. Keamanan
 
 - Satu akun. Semua halaman dan API wajib login, kecuali halaman login dan pemeriksaan kesehatan.
-- **[usulan]** Kata sandi awal diisi lewat environment di Dokploy dan disimpan sebagai hash. Percobaan login dibatasi.
+- **[usulan]** Kata sandi awal diisi lewat environment di Dokploy dan disimpan sebagai hash. Percobaan login dibatasi 5 kali per alamat dan 30 kali gabungan dalam 15 menit. Batas gabungan tidak berlaku untuk perangkat yang pernah berhasil masuk, supaya orang lain tidak bisa mengunci pemilik.
 - Cookie sesi `HttpOnly`, `Secure`, `SameSite=Lax`.
 - API key dienkripsi dengan kunci dari environment, dan tidak pernah ditampilkan lagi setelah disimpan.
 - Server hanya mengambil alamat `https://hangulplanet.com/novel/...`, termasuk setelah redirect.
@@ -234,3 +234,17 @@ Setelah tahap 1, situsnya sudah bisa dipakai membaca. Daftar istilah otomatis su
 ## 13. Diserahkan ke pembuat
 
 Library komponen dan ORM, warna dan font, bentuk persis prompt, struktur folder, dan detail animasi.
+
+## 14. Perluasan menjadi platform (2026-12-23)
+
+Permintaan pemilik setelah tahap 1: tampilan Stitch, novel dan komik, akun pembaca, halaman kelola, serta terjemahan yang ditinjau. Rinciannya ada di [`docs/platform.md`](../../platform.md). Bagian ini mencatat hal di atas yang berubah.
+
+| Bagian | Dulu | Sekarang |
+|---|---|---|
+| 1, 2 | satu orang | admin dan pembaca, dengan pendaftaran yang bisa ditutup |
+| 4 | rak buku, novel, baca, tambah, pengaturan | 28 halaman menurut rancangan Stitch |
+| 5 | bab diterjemahkan saat pemilik membukanya | sama, tetapi hanya untuk admin, hanya untuk karya yang izinnya tercatat, dan menunggu tinjauan sebelum terlihat pembaca |
+| 6 | HangulPlanet mengambil teks bab | hanya metadata dan tautan, sampai admin mencatat izin |
+| 6 | tombol browser untuk Sakuraze (tahap 2) | tidak dibuat; Sakuraze tetap tidak pernah diakses |
+| 7 | 8 tabel | ditambah 17 tabel lewat migrasi `0001_platform` |
+| 9 | backup database | sama; folder gambar perlu dicadangkan sendiri |

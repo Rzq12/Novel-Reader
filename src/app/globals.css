@@ -1,0 +1,359 @@
+@import 'tailwindcss';
+
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme='system'], [data-theme='system'] *) {
+      @slot;
+    }
+  }
+}
+
+/* Token dari DESIGN.md. Harus sama dengan src/lib/theme.ts. */
+:root {
+  color-scheme: light;
+  --bg: #F3F5F2;
+  --surface: #E6EAE4;
+  --elevated: #FAFBF9;
+  --hover: #DCE1D9;
+  --soft: #DCE9E0;
+  --ink: #1A201D;
+  --muted: #55605A;
+  --outline: #C5CDC3;
+  --line: #D8DFD6;
+  --on-hue: #FFFFFF;
+  --on-soft: #143822;
+  --lumut: #2A6240;
+  --bata: #9A3526;
+  --tembaga: #7E500C;
+  --nila: #34468F;
+  --laut: #0C5F69;
+  --plum: #752B59;
+  --hue: var(--lumut);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #12171A;
+  --surface: #1D2428;
+  --elevated: #242D32;
+  --hover: #293339;
+  --soft: #1C3B28;
+  --ink: #D6DCD8;
+  --muted: #98A39D;
+  --outline: #323C42;
+  --line: #262F34;
+  --on-hue: #0B2415;
+  --on-soft: #D6DCD8;
+  --lumut: #7EB88F;
+  --bata: #F0A08E;
+  --tembaga: #E0B263;
+  --nila: #A8B7F2;
+  --laut: #7CCAD3;
+  --plum: #E6A5CA;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    color-scheme: dark;
+    --bg: #12171A;
+    --surface: #1D2428;
+    --elevated: #242D32;
+    --hover: #293339;
+    --soft: #1C3B28;
+    --ink: #D6DCD8;
+    --muted: #98A39D;
+    --outline: #323C42;
+    --line: #262F34;
+    --on-hue: #0B2415;
+    --on-soft: #D6DCD8;
+    --lumut: #7EB88F;
+    --bata: #F0A08E;
+    --tembaga: #E0B263;
+    --nila: #A8B7F2;
+    --laut: #7CCAD3;
+    --plum: #E6A5CA;
+  }
+}
+
+[data-hue='lumut'] { --hue: var(--lumut); }
+[data-hue='bata'] { --hue: var(--bata); }
+[data-hue='tembaga'] { --hue: var(--tembaga); }
+[data-hue='nila'] { --hue: var(--nila); }
+[data-hue='laut'] { --hue: var(--laut); }
+[data-hue='plum'] { --hue: var(--plum); }
+[data-accent='off'] [data-hue] { --hue: var(--lumut); }
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-hover: var(--hover);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-outline: var(--outline);
+  --color-line: var(--line);
+  --color-hue: var(--hue);
+  --color-on-hue: var(--on-hue);
+  --color-on-soft: var(--on-soft);
+  --color-primary: var(--lumut);
+  --color-danger: var(--bata);
+  --font-ui: 'Sofia Sans Variable', system-ui, sans-serif;
+  --font-display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --font-read: 'Literata Variable', Georgia, serif;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --text-display-lg: 56px;
+  --text-display-lg--line-height: 56px;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--font-weight: 700;
+  --text-display-sm: 32px;
+  --text-display-sm--line-height: 34px;
+  --text-display-sm--letter-spacing: -0.25px;
+  --text-display-sm--font-weight: 700;
+  --text-chapter: 72px;
+  --text-chapter--line-height: 68px;
+  --text-chapter--letter-spacing: -1px;
+  --text-chapter--font-weight: 700;
+  --text-chapter-sm: 32px;
+  --text-chapter-sm--line-height: 34px;
+  --text-chapter-sm--letter-spacing: -0.5px;
+  --text-chapter-sm--font-weight: 700;
+  --text-headline-lg: 40px;
+  --text-headline-lg--line-height: 42px;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-sm: 28px;
+  --text-headline-sm--line-height: 32px;
+  --text-headline-sm--font-weight: 600;
+  --text-headline-md: 30px;
+  --text-headline-md--line-height: 34px;
+  --text-headline-md--font-weight: 600;
+  --text-reading-lg: 22px;
+  --text-reading-lg--line-height: 38px;
+  --text-reading: 19px;
+  --text-reading--line-height: 32px;
+  --text-reading-sm: 16px;
+  --text-reading-sm--line-height: 27px;
+  --text-title-lg: 20px;
+  --text-title-lg--line-height: 28px;
+  --text-title-lg--font-weight: 600;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 600;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 19px;
+  --text-body-sm--letter-spacing: 0.1px;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0.3px;
+  --text-label-lg--font-weight: 600;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--letter-spacing: 0.4px;
+  --text-label--font-weight: 600;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.5px;
+  --text-label-sm--font-weight: 500;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: 15px;
+    line-height: 22px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'],
+  input[type='file'] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--hue);
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'] {
+    accent-color: var(--hue);
+  }
+
+  /* Kotak centang bawaan digambar ulang supaya sama di semua peramban. */
+  input[type='checkbox'] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--muted);
+    border-radius: 2px;
+    background: var(--elevated) center / 12px no-repeat;
+  }
+  input[type='checkbox']:checked {
+    border-color: var(--hue);
+    background-color: var(--hue);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='m2.5 7.5 3 3 6-6.5'/%3E%3C/svg%3E");
+  }
+  :root[data-theme='dark'] input[type='checkbox']:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%230B2415' stroke-width='2'%3E%3Cpath d='m2.5 7.5 3 3 6-6.5'/%3E%3C/svg%3E");
+  }
+
+  dialog {
+    color: var(--ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Tombol utama: satu per bagian, memakai warna karya. */
+  .btn,
+  .btn-alt,
+  .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 7px 24px;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.3px;
+    font-weight: 600;
+    text-align: center;
+    transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out, opacity 120ms ease-out;
+  }
+  .btn { background: var(--hue); color: var(--on-hue); }
+  .btn:hover { opacity: 0.92; }
+  .btn:active { opacity: 0.84; }
+  .btn-alt { border-color: var(--outline); background: var(--elevated); color: var(--ink); }
+  .btn-alt:hover { background: var(--surface); }
+  .btn-alt:active { background: var(--hover); }
+  .btn-danger { border-color: color-mix(in srgb, var(--bata) 40%, transparent); color: var(--bata); }
+  .btn-danger:hover { background: var(--bata); color: var(--on-hue); }
+  .btn:disabled,
+  .btn-alt:disabled,
+  .btn-danger:disabled { border-color: var(--outline); background: var(--surface); color: var(--muted); opacity: 1; }
+
+  /* Tombol berisi ikon saja. */
+  .icon-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    padding: 8px;
+    color: var(--muted);
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+  }
+  .icon-btn:hover { background: var(--surface); color: var(--ink); }
+  .icon-btn:active { background: var(--hover); }
+  .icon-btn:disabled { color: var(--outline); background: none; }
+
+  /* Pilihan kecil: penyaring, genre, dan halaman. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: 1px solid var(--outline);
+    border-radius: 4px;
+    background: var(--elevated);
+    color: var(--ink);
+    padding: 3px 16px;
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.4px;
+    font-weight: 600;
+    transition: background-color 120ms ease-out;
+  }
+  .chip:hover { background: var(--surface); }
+  .chip[aria-current],
+  .chip[aria-pressed='true'] { border-color: var(--lumut); background: var(--lumut); color: var(--on-hue); }
+
+  /* Tautan teks di luar paragraf. */
+  .link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--hue);
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.4px;
+    font-weight: 600;
+  }
+  .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .link:disabled { color: var(--muted); text-decoration: none; }
+
+  .field {
+    width: 100%;
+    border: 1px solid var(--outline);
+    border-radius: 4px;
+    background: var(--elevated);
+    color: var(--ink);
+    padding: 8px 16px;
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .field::placeholder { color: var(--muted); opacity: 1; }
+  .field:focus { border-color: var(--hue); outline: 1px solid var(--hue); outline-offset: 0; }
+  .field[aria-invalid] { border-color: var(--bata); }
+
+  .eyebrow {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.4px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  /* Jari butuh sasaran lebih besar daripada mouse. iOS juga memperbesar layar kalau huruf isian di bawah 16px. */
+  @media (pointer: coarse) {
+    .btn, .btn-alt, .btn-danger, .chip, .link, .icon-btn, .tap { min-height: 44px; }
+    .icon-btn { min-width: 44px; }
+    .field { min-height: 44px; font-size: 16px; }
+    input[type='checkbox'] { width: 22px; height: 22px; }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] input[type='checkbox']:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%230B2415' stroke-width='2'%3E%3Cpath d='m2.5 7.5 3 3 6-6.5'/%3E%3C/svg%3E");
+  }
+}
