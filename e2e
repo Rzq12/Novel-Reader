@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 image=novel-reader:uji
 [ -n "${SKIP_BUILD:-}" ] || docker build -q -t "$image" . >/dev/null
 rm -rf dist/image && mkdir -p dist/image
-box=$(docker create "$image"); trap 'docker rm -f "$box" >/dev/null' EXIT
-docker cp -q "$box:/app/." dist/image
 export DEV_SERVICE=e2e
+# Dibongkar di dalam container, karena Windows tidak mengizinkan docker cp membuat symlink.
+docker run --rm "$image" tar -cf - . | ./dev tar -xf - --no-overwrite-dir -C dist/image
 ./dev npm run build:e2e --silent -- --log-level=warning
 ./dev npx playwright test "$@"

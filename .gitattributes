@@ -1,0 +1,3 @@
+# Berkas dipakai di container Linux. Tanpa ini, Git di Windows memberi akhiran CRLF
+# dan start.sh tidak bisa dijalankan.
+* text=auto eol=lf
