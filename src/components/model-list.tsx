@@ -11,6 +11,7 @@ export function ModelList({ reload }: { reload?: unknown }) {
   const [state, setState] = useState<State>(null);
   useEffect(() => {
     let active = true;
+    // oxlint-disable-next-line react/set-state-in-effect -- daftar lama dikosongkan selagi yang baru diambil
     setState(null);
     fetch('/api/models')
       .then((res) => res.json() as Promise<State>)

@@ -1,5 +1,7 @@
-import { chapterResponse, requireApiSession, type ChapterRoute } from '@/lib/api';
+import { chapterResponse, type ChapterRoute } from '@/lib/api';
+import { requireApiSession } from '@/lib/auth/guard';
 
 export async function GET(req: Request, route: ChapterRoute) {
-  return requireApiSession(req) ?? chapterResponse(route);
+  const user = requireApiSession(req);
+  return user instanceof Response ? user : chapterResponse(user, route);
 }

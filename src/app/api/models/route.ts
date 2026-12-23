@@ -1,13 +1,13 @@
 import { listModels } from '@/lib/ai/client';
-import { requireApiSession } from '@/lib/auth/guard';
+import { requireApiAdmin } from '@/lib/auth/guard';
 import { getDb } from '@/lib/db/client';
 import { getEnv } from '@/lib/env';
 import { getApiKey, getSettings } from '@/lib/settings';
 
 /** Daftar model dari server AI, sekaligus pemeriksaan sambungan. */
 export async function GET(req: Request) {
-  const denied = requireApiSession(req);
-  if (denied) return denied;
+  const user = requireApiAdmin(req);
+  if (user instanceof Response) return user;
   const db = getDb();
   const apiKey = getApiKey(db, getEnv().APP_SECRET);
   if (!apiKey) return Response.json({ models: [], error: 'API key belum diisi.' });

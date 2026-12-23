@@ -1,11 +1,14 @@
 'use client';
 
+import { Icon } from '@/components/ui/icon';
+
 export default function ErrorPage() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="font-display text-5xl font-extrabold leading-none">Halaman gagal dimuat</h1>
-      <p className="mt-4">Ada masalah di server. Bacaan dan terjemahan yang sudah tersimpan tidak hilang.</p>
-      <button type="button" onClick={() => window.location.reload()} className="btn mt-6">
+    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col items-start justify-center gap-4 px-6 py-16">
+      <Icon name="error" size={40} className="text-muted" />
+      <h1 className="font-display text-display-sm lg:text-display-lg">Halaman gagal dimuat</h1>
+      <p className="text-muted">Ada masalah di server. Bacaan dan terjemahan yang sudah tersimpan tidak hilang.</p>
+      <button type="button" onClick={() => window.location.reload()} className="btn mt-2">
         Muat ulang
       </button>
     </main>

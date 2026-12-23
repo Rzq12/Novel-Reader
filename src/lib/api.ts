@@ -1,16 +1,21 @@
-import { requireApiSession } from './auth/guard';
+import type { SessionUser } from './auth/users';
 import { getDb, type Db } from './db/client';
+import { canOpenChapter } from './library';
 import { getReadingStatus } from './reading-page';
 
 export type ChapterRoute = { params: Promise<{ id: string }> };
 
+export const notFoundResponse = (what: string): Response => Response.json({ error: `${what} tidak ditemukan.` }, { status: 404 });
+
 /** Menjalankan tindakan pada bab, lalu menjawab dengan statusnya. Pemanggil sudah memeriksa sesi. */
-export async function chapterResponse({ params }: ChapterRoute, act?: (db: Db, id: number) => void): Promise<Response> {
+export async function chapterResponse(
+  user: SessionUser,
+  { params }: ChapterRoute,
+  act?: (db: Db, id: number) => void,
+): Promise<Response> {
   const db = getDb();
   const id = Number((await params).id);
-  if (getReadingStatus(db, id, new Date()) === null) return Response.json({ error: 'Bab tidak ditemukan.' }, { status: 404 });
+  if (!canOpenChapter(db, user, id)) return notFoundResponse('Bab');
   act?.(db, id);
-  return Response.json(getReadingStatus(db, id, new Date()));
+  return Response.json(getReadingStatus(db, user, id, new Date()));
 }
-
-export { requireApiSession };

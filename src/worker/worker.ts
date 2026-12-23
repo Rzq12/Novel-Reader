@@ -7,7 +7,7 @@ import { getApiKey, getSettings } from '../lib/settings';
 import { SourceBlockedError, SourceNotFoundError, SourceTransientError } from '../lib/sources/hangulplanet/client';
 import { ChapterUnavailableError, ParseError } from '../lib/sources/hangulplanet/parse';
 import { nextWibMidnight } from '../lib/time';
-import { createHandlers, QuotaError, type WorkerDeps } from './handlers';
+import { createHandlers, QuotaError, RightsError, type WorkerDeps } from './handlers';
 
 /** Jeda jalur saat ada gangguan sementara, makin lama kalau berulang. */
 const BACKOFF_SECONDS = [30, 120, 600, 1800];
@@ -16,7 +16,7 @@ const BACKOFF_SECONDS = [30, 120, 600, 1800];
 const MAX_TROUBLES = 6;
 
 /** Galat yang pesannya boleh dibaca pemilik. */
-const KNOWN = [AiTransientError, SourceTransientError, AiOutputError, AiModelError, SourceNotFoundError, ChapterUnavailableError, ParseError];
+const KNOWN = [RightsError, AiTransientError, SourceTransientError, AiOutputError, AiModelError, SourceNotFoundError, ChapterUnavailableError, ParseError];
 
 const isTransient = (error: unknown): error is AiTransientError | SourceTransientError =>
   error instanceof AiTransientError || error instanceof SourceTransientError;

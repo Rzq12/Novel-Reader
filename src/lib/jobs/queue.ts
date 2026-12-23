@@ -5,6 +5,7 @@ import { chapters, jobs, type JobType, type Lane } from '../db/schema';
 export type Job = typeof jobs.$inferSelect;
 
 const LANES: Record<JobType, Lane> = {
+  import_novel: 'source',
   refresh_novel: 'source',
   fetch_chapter: 'source',
   translate_chapter: 'ai',

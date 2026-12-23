@@ -21,16 +21,28 @@ const DONE: ReadingStatus = { ...WAITING, state: 'diterjemahkan' };
 const base: ChapterPage = {
   chapterId: 7,
   novelId: 3,
+  kind: 'novel',
   novelTitle: 'Novel Contoh',
   hue: 'laut',
   number: 12,
   titleSrc: 'The Gate',
   titleId: null,
+  language: 'en',
   source: ['One.', 'Two.', 'Three.'],
   translation: null,
+  pages: [],
   paragraph: 0,
   prev: 11,
   next: 13,
+  prevTitle: 'The Road',
+  nextTitle: 'The Tower',
+  position: 12,
+  total: 20,
+  minutes: 4,
+  sourceUrl: null,
+  marked: false,
+  draft: false,
+  review: null,
   status: WAITING,
 };
 const translated: Partial<ChapterPage> = { titleId: 'Gerbang', translation: ['Satu.', 'Dua.', 'Tiga.'], status: DONE };
@@ -212,7 +224,7 @@ test('posisi dikirim 2 detik setelah berhenti menggulir', async () => {
   await tick(1900);
   expect(progressCalls()).toEqual([]);
   await tick(200);
-  expect(progressCalls()).toEqual([{ url: '/api/progress', method: 'POST', body: { chapterId: 7, paragraph: 2 } }]);
+  expect(progressCalls()).toEqual([{ url: '/api/progress', method: 'POST', body: { chapterId: 7, paragraph: 2, finished: true } }]);
 });
 
 test('tab yang hanya kembali aktif tidak mengirim posisi', async () => {
@@ -328,11 +340,11 @@ test('pengaturan baca tersimpan di perangkat', () => {
     this.open = false;
   };
   render(view(translated));
-  fireEvent.click(screen.getByRole('button', { name: 'Aa: tampilan bacaan' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Gelap' }));
-  fireEvent.change(screen.getByRole('slider', { name: /Ukuran huruf/ }), { target: { value: '22' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Pengaturan baca' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Night Ink' }));
+  fireEvent.change(screen.getByRole('slider', { name: 'Ukuran huruf' }), { target: { value: '22' } });
   expect(document.documentElement.dataset.theme).toBe('dark');
   expect(decodeURIComponent(document.cookie)).toContain('"theme":"dark","fontSize":22');
-  fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Tutup' })[0]!);
   expect(document.querySelector('dialog')!.open).toBe(false);
 });

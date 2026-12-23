@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gt, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm';
 import { writeTx, type Db } from './db/client';
 import { chapters, jobs, modelTestResults, modelTests, novels } from './db/schema';
 import { enqueue } from './jobs/queue';
+import { canTranslate } from './rights';
 import type { Hue } from './theme';
 
 export const MAX_MODELS = 3;
@@ -28,25 +29,27 @@ export interface ModelTestView {
 
 export function testableChapters(db: Db): { id: number; label: string }[] {
   return db
-    .select({ id: chapters.id, number: chapters.number, novel: novels.title })
+    .select({ id: chapters.id, number: chapters.number, novel: novels })
     .from(chapters)
     .innerJoin(novels, eq(novels.id, chapters.novelId))
-    .where(isNotNull(chapters.paragraphsSrc))
+    .where(and(isNotNull(chapters.paragraphsSrc), isNull(novels.deletedAt), eq(novels.allowTranslation, true)))
     .orderBy(desc(novels.id), asc(chapters.number))
     .limit(200)
     .all()
-    .map(({ id, number, novel }) => ({ id, label: `${novel}, bab ${number}` }));
+    .filter(({ novel }) => canTranslate(novel))
+    .map(({ id, number, novel }) => ({ id, label: `${novel.title}, bab ${number}` }));
 }
 
 export function startModelTest(db: Db, chapterId: number, input: string[]): { id: number } | { error: string } {
   const models = [...new Set(input.map((m) => m.trim()).filter(Boolean))];
   if (models.length === 0 || models.length > MAX_MODELS) return { error: `Isi 1 sampai ${MAX_MODELS} nama model.` };
   const chapter = db
-    .select({ id: chapters.id })
+    .select({ novel: novels })
     .from(chapters)
+    .innerJoin(novels, eq(novels.id, chapters.novelId))
     .where(and(eq(chapters.id, chapterId), isNotNull(chapters.paragraphsSrc)))
     .get();
-  if (!chapter) return { error: 'Pilih bab yang teksnya sudah diambil.' };
+  if (!chapter || !canTranslate(chapter.novel)) return { error: 'Pilih bab yang teksnya sudah ada dan boleh diterjemahkan.' };
   return writeTx(db, () => {
     const { id } = db.insert(modelTests).values({ chapterId, createdAt: Date.now() }).returning({ id: modelTests.id }).get();
     for (const model of models) {
@@ -80,7 +83,7 @@ export function getModelTest(db: Db, id: number, now: Date): ModelTestView | nul
     .where(eq(modelTestResults.testId, id))
     .orderBy(asc(modelTestResults.id))
     .all()
-    .map(({ testId: _, ...r }) => ({ ...r, deferred: waiting.has(r.id) }));
+    .map(({ testId: _testId, ...r }) => ({ ...r, deferred: waiting.has(r.id) }));
   return {
     novelId: row.novel.id,
     novelTitle: row.novel.title,

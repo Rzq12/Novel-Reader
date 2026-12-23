@@ -8,6 +8,8 @@ data
 docs
 anti-slop
 tests
+playwright.config.ts
+vitest.config.ts
 test-results
 playwright-report
 .env

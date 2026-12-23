@@ -1,3 +1,4 @@
+import type { WorkStatus } from '../../db/schema';
 import { escapeInline, plainText } from '../../text/inline';
 import {
   attr,
@@ -29,7 +30,30 @@ const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
 const IMAGE = '[Gambar]';
 const DIVIDER = escapeInline('* * *');
 
-export function parseNovel(html: string): { title: string; synopsis: string; listPages: number } {
+export interface NovelInfo {
+  title: string;
+  titleAlt: string | null;
+  titleOriginal: string | null;
+  synopsis: string;
+  authors: string[];
+  artists: string[];
+  genres: string[];
+  tags: string[];
+  status: WorkStatus | null;
+  listPages: number;
+}
+
+const STATUSES: Record<string, WorkStatus> = {
+  ongoing: 'berjalan',
+  completed: 'tamat',
+  hiatus: 'hiatus',
+  'on hiatus': 'hiatus',
+  dropped: 'dihentikan',
+  cancelled: 'dihentikan',
+};
+
+/** Metadata dari JSON-LD halaman novel. Yang tidak dicantumkan situsnya dibiarkan kosong. */
+export function parseNovel(html: string): NovelInfo {
   const root = parseHtml(html);
   const book = [...elements(root)]
     .filter((el) => el.tagName === 'script' && attr(el, 'type') === 'application/ld+json')
@@ -39,12 +63,35 @@ export function parseNovel(html: string): { title: string; synopsis: string; lis
   const title = squash(String(book?.name ?? (h1 ? textOf(h1) : '')));
   if (!title) throw new ParseError('Judul novel tidak ditemukan.');
 
+  const [titleOriginal = null] = names((book?.translationOfWork as Record<string, unknown> | undefined)?.name);
+  const titleAlt = names(book?.alternateName).filter((name) => name !== titleOriginal && name !== title);
   let listPages = 1;
   for (const el of elements(root)) {
     const page = attr(el, 'href')?.match(/[?&]cpage=(\d+)/)?.[1];
     if (page) listPages = Math.max(listPages, Number(page));
   }
-  return { title, synopsis: squash(String(book?.description ?? '')), listPages };
+  return {
+    title,
+    titleAlt: titleAlt.join(', ') || null,
+    titleOriginal,
+    synopsis: squash(String(book?.description ?? '')),
+    authors: names(book?.author),
+    artists: names(book?.illustrator),
+    genres: names(book?.genre),
+    tags: names(book?.keywords),
+    status: STATUSES[squash(String(book?.creativeWorkStatus ?? '')).toLowerCase()] ?? null,
+    listPages,
+  };
+}
+
+/** Nama dari nilai JSON-LD yang bisa berupa teks, objek dengan `name`, atau daftar keduanya. */
+function names(value: unknown): string[] {
+  const list = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+  const out = list
+    .flatMap((item) => (typeof item === 'string' ? item.split(',') : [String((item as { name?: unknown }).name ?? '')]))
+    .map((name) => squash(name).slice(0, 200))
+    .filter(Boolean);
+  return [...new Set(out)].slice(0, 30);
 }
 
 export function parseChapterList(html: string): { chapters: ListedChapter[]; skipped: number } {

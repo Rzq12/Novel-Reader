@@ -9,7 +9,7 @@ const POLL = 5000;
 
 const noSubscription = () => () => {};
 
-/** Halaman ini datang dari muat ulang atau pemulihan tab, bukan dari pemilik yang baru membukanya. */
+/** Halaman ini datang dari muat ulang atau pemulihan tab, bukan dari pembaca yang baru membukanya. */
 function useRestored(): boolean {
   // true hanya kalau komponen ini berasal dari HTML dokumen, bukan dari perpindahan di dalam aplikasi.
   const fromDocument = useSyncExternalStore(noSubscription, () => false, () => true);
@@ -21,7 +21,7 @@ function useRestored(): boolean {
 }
 
 /** Membuka bab di server, lalu memantau sampai terjemahannya siap, gagal, atau ditunda. */
-export function useChapterState({ chapterId, source, translation, status: initial }: ChapterPage) {
+export function useChapterState({ chapterId, source, translation, pages, status: initial }: ChapterPage) {
   const router = useRouter();
   const [status, setStatus] = useState<ReadingStatus>(initial);
   const [offline, setOffline] = useState(false);
@@ -68,7 +68,8 @@ export function useChapterState({ chapterId, source, translation, status: initia
   }, [visible, opened, offline, waiting, status, call]);
 
   // Isi yang baru siap diambil dari server. Teks yang sedang dibaca tidak berubah karenanya.
-  const stale = (status.hasSource && !source) || (status.state === 'diterjemahkan' && !translation);
+  const loaded = source !== null || pages.length > 0;
+  const stale = (status.hasSource && !loaded) || (status.state === 'diterjemahkan' && !translation);
   useEffect(() => {
     if (stale) router.refresh();
   }, [stale, status, router]);

@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs", "jsx-a11y", "import", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["dist", ".next", "drizzle", "anti-slop"],
+  "rules": {
+    // Gambar dilayani /media sendiri dalam beberapa ukuran, dan harus lewat pemeriksaan login.
+    "nextjs/no-img-element": "off",
+    // Klik di luar dialog dan ketukan pada komik hanya jalan pintas. Padanannya untuk papan ketik: Escape dan tombol.
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    // Aturan ini tidak melihat label yang dipasang lewat komponen Field atau teks di dalam <strong>.
+    "jsx-a11y/control-has-associated-label": "off",
+    "jsx-a11y/label-has-associated-control": "off",
+    // Halaman Cari langsung siap diketik. Kotak carinya satu-satunya isi halaman itu.
+    "jsx-a11y/no-autofocus": "off",
+    // Peran yang ditulis eksplisit didukung lebih luas daripada <output>, <search>, dan <progress>.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // "nickname" adalah nilai resmi di standar HTML.
+    "jsx-a11y/autocomplete-valid": "off"
+  }
+}

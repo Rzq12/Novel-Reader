@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { syncAdminPassword } from '../lib/auth/password';
+import { syncAdminPassword } from '../lib/auth/users';
 import { openDb } from '../lib/db/client';
 import { getEnv } from '../lib/env';
 import { dropUnreadableApiKey } from '../lib/settings';

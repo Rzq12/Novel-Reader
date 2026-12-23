@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Lane } from '../lib/db/schema';
+import { removeUnused } from '../lib/media';
 import { requeueRunning } from '../lib/jobs/queue';
 import type { WorkerDeps } from './handlers';
 import { backupDatabase, backupDue, beat, pruneJobs } from './maintenance';
@@ -27,6 +28,7 @@ export async function runWorker(deps: WorkerDeps & { signal: AbortSignal; dataDi
       if (backupDue(backups, now())) {
         await backupDatabase(db, backups, now()).catch((error) => console.error('Backup gagal:', error));
         pruneJobs(db, now());
+        await removeUnused(db, dataDir, now()).catch((error) => console.error('Pembersihan gambar gagal:', error));
       }
       await pause(BEAT, signal);
     }

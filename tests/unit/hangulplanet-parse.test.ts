@@ -32,7 +32,40 @@ test.each([
 
 describe('daftar bab', () => {
   test('data novel dan jumlah halaman', () =>
-    expect(parseNovel(f.LIST_HTML)).toEqual({ title: 'Novel Contoh', synopsis: 'Sinopsis contoh.', listPages: 3 }));
+    expect(parseNovel(f.LIST_HTML)).toEqual({
+      title: 'Novel Contoh',
+      titleAlt: null,
+      titleOriginal: null,
+      synopsis: 'Sinopsis contoh.',
+      authors: [],
+      artists: [],
+      genres: [],
+      tags: [],
+      status: null,
+      listPages: 3,
+    }));
+
+  test('metadata lengkap diambil apa adanya, tanpa menebak yang tidak tertulis', () => {
+    const full = {
+      alternateName: ['예시 소설', 'Example Tale', 'Novel Contoh'],
+      translationOfWork: { '@type': 'Book', name: '예시 소설' },
+      author: { '@type': 'Person', name: ' Penulis  Contoh ' },
+      genre: ['Action', 'Fantasy', 'Action'],
+      creativeWorkStatus: 'Ongoing',
+      datePublished: '2026-01-02',
+      publisher: { name: 'HangulPlanet' },
+    };
+    const html = f.LIST_HTML.replace('"name":"Novel Contoh",', `"name":"Novel Contoh",${JSON.stringify(full).slice(1, -1)},`);
+    expect(parseNovel(html)).toMatchObject({
+      titleAlt: 'Example Tale',
+      titleOriginal: '예시 소설',
+      authors: ['Penulis Contoh'],
+      artists: [],
+      genres: ['Action', 'Fantasy'],
+      status: 'berjalan',
+    });
+    expect(parseNovel(html.replace('"Ongoing"', '"Entah"')).status).toBeNull();
+  });
 
   test('hanya dari #chapters, urut naik, tanpa duplikat', () =>
     expect(parseChapterList(f.LIST_HTML)).toEqual({

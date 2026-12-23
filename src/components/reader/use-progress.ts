@@ -1,21 +1,22 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
-import { currentPlace, goTo, type Place } from './position';
+import { currentPlace, goTo, linkedPlace, reachedEnd, type Place } from './position';
 import { sendProgress } from './request';
 
 const SETTLE = 2000;
 /** Gulir hanya dihitung setelah salah satu dari ini. Halaman juga bisa bergeser sendiri, misalnya saat huruf selesai dimuat. */
 const GESTURES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
-/** Memulihkan posisi baca, dan menyimpannya setelah pemilik menggulir. */
+/** Memulihkan posisi baca, dan menyimpannya setelah pembaca menggulir. */
 export function useProgress(chapterId: number, start: number, hasText: boolean): void {
   const moved = useRef(false);
 
   useLayoutEffect(() => {
-    if (!hasText || start === 0) return;
+    const target = linkedPlace() ?? start;
+    if (!hasText || target === 0) return;
     const restore = () => {
-      if (!moved.current) goTo({ index: start, offset: 0 });
+      if (!moved.current) goTo({ index: target, offset: 0 });
     };
     restore();
     // Huruf yang baru selesai dimuat mengubah tinggi teks.
@@ -28,10 +29,11 @@ export function useProgress(chapterId: number, start: number, hasText: boolean):
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Dicatat saat menggulir. Waktu halaman dilepas, teksnya sudah milik bab lain.
     let place: Place | null = null;
+    let finished = false;
     const send = () => {
       clearTimeout(timer);
       timer = undefined;
-      if (place) sendProgress(chapterId, place.index);
+      if (place) sendProgress(chapterId, place.index, finished);
     };
     const onGesture = () => {
       touched = true;
@@ -40,12 +42,20 @@ export function useProgress(chapterId: number, start: number, hasText: boolean):
       if (!touched) return;
       moved.current = true;
       place = currentPlace() ?? place;
+      finished ||= reachedEnd();
       clearTimeout(timer);
       timer = setTimeout(send, SETTLE);
     };
     const onLeave = () => {
       if (timer !== undefined && document.visibilityState === 'hidden') send();
     };
+    // Bab yang muat dalam satu layar tidak pernah digulir, jadi dianggap selesai setelah dibuka sebentar.
+    const { scrollHeight } = document.documentElement;
+    if (hasText && scrollHeight > 0 && scrollHeight <= window.innerHeight) {
+      place = currentPlace();
+      finished = true;
+      timer = setTimeout(send, SETTLE);
+    }
     for (const name of GESTURES) window.addEventListener(name, onGesture, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onLeave);
@@ -55,5 +65,5 @@ export function useProgress(chapterId: number, start: number, hasText: boolean):
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onLeave);
     };
-  }, [chapterId]);
+  }, [chapterId, hasText]);
 }

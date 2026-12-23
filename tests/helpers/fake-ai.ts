@@ -65,10 +65,10 @@ async function read(req: IncomingMessage): Promise<string> {
 export const askedNumbers = (req: FakeRequest): number[] =>
   [...req.messages.at(-1)!.content.split('<<<TEKS')[1]!.matchAll(/^\[(\d+)\]/gm)].map((m) => Number(m[1]));
 
-/** Jawaban lengkap berbahasa Indonesia untuk permintaan apa pun. */
-export const goodAnswer = (req: FakeRequest, terms = ''): string =>
+/** Jawaban lengkap berbahasa Indonesia. Untuk naskah berparagraf panjang, `words` perlu dinaikkan supaya tidak dianggap terlalu ringkas. */
+export const goodAnswer = (req: FakeRequest, terms = '', words = 12): string =>
   [
-    ...askedNumbers(req).map((n) => `[${n}] ${n === 0 ? 'Judul Terjemahan' : `Terjemahan paragraf ${n} ${'kalimat '.repeat(12)}`}`),
+    ...askedNumbers(req).map((n) => `[${n}] ${n === 0 ? 'Judul Terjemahan' : `Terjemahan paragraf ${n} ${'kalimat '.repeat(words)}`}`),
     '===ISTILAH===',
     terms,
   ].join('\n');

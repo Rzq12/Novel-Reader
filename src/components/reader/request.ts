@@ -1,4 +1,4 @@
-/** Permintaan ke API sendiri. Kalau sesi habis, pemilik diarahkan ke halaman login. */
+/** Permintaan ke API sendiri. Kalau sesi habis, pembaca diarahkan ke halaman login. */
 export async function request<T>(url: string, body?: unknown, method: 'GET' | 'POST' = 'POST'): Promise<T> {
   const res = await fetch(url, {
     method,
@@ -14,9 +14,9 @@ export async function request<T>(url: string, body?: unknown, method: 'GET' | 'P
 const MAX_WAIT = 3000;
 let sending: Promise<unknown> = Promise.resolve();
 
-export function sendProgress(chapterId: number, paragraph: number): void {
+export function sendProgress(chapterId: number, paragraph: number, finished: boolean): void {
   // Posisi berikutnya akan dikirim lagi, jadi kegagalan di sini tidak perlu mengganggu bacaan.
-  sending = request('/api/progress', { chapterId, paragraph }).catch(() => undefined);
+  sending = request('/api/progress', { chapterId, paragraph, finished }).catch(() => undefined);
 }
 
 /** Menunggu kiriman posisi terakhir, supaya posisi bab lama tidak menimpa bab yang baru dibuka. */

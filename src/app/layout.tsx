@@ -4,23 +4,28 @@ import '@fontsource-variable/sofia-sans';
 import '@fontsource-variable/sofia-sans-extra-condensed';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
-import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
-import { PREFS_COOKIE, readPrefs } from '@/lib/prefs';
+import { currentPrefs } from '@/lib/prefs-store';
 
 export const metadata: Metadata = {
-  title: { default: 'Novel Saya', template: '%s | Novel Saya' },
+  title: { default: 'Novel Reader', template: '%s | Novel Reader' },
   robots: { index: false, follow: false },
-  // Belum ada logo, jadi ikon kosong mencegah browser meminta favicon.ico.
-  icons: { icon: 'data:,' },
+  icons: { icon: { url: '/ikon.svg', type: 'image/svg+xml' } },
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F3F5F2' },
+    { media: '(prefers-color-scheme: dark)', color: '#12171A' },
+  ],
+};
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const { theme } = readPrefs((await cookies()).get(PREFS_COOKIE)?.value);
+  const { theme, accent } = await currentPrefs();
   return (
-    <html lang="id" data-theme={theme}>
+    <html lang="id" data-theme={theme} data-accent={accent ? undefined : 'off'}>
       <body>{children}</body>
     </html>
   );

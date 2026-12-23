@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Db } from '@/lib/db/client';
-import { chapters, glossaryTerms, jobs, novels } from '@/lib/db/schema';
+import { chapters, glossaryTerms, jobs, novels, translations } from '@/lib/db/schema';
 import { getLane, resumeLane } from '@/lib/jobs/lanes';
 import { enqueue } from '@/lib/jobs/queue';
 import { usedToday } from '@/lib/jobs/quota';
@@ -65,7 +65,7 @@ test('daftar bab diambil dari semua halaman tanpa menimpa bab yang ada', async (
   expect(fetched).toEqual([NOVEL, `${NOVEL}?cpage=2`]);
   expect(db.select().from(chapters).all().map((c) => c.number).sort()).toEqual([1, 2, 3, 4]);
   expect(chapter(1)).toMatchObject({ titleSrc: 'Chapter 1', paragraphsSrc: ['Text of chapter 1.'] });
-  expect(db.select().from(novels).get()).toMatchObject({ title: 'Novel Contoh', synopsis: 'Sinopsis contoh.', lastCheckedAt: clock });
+  expect(db.select().from(novels).get()).toMatchObject({ title: 'Novel contoh', synopsis: 'Sinopsis contoh.', lastCheckedAt: clock });
 });
 
 test('novel yang tidak ditemukan diberi keterangan', async () => {
@@ -97,6 +97,32 @@ test('bab terkunci: terjemahannya ikut dibatalkan', async () => {
   expect(chapter(1).fetchError).toContain('terkunci');
   expect(job('translate_chapter').status).toBe('failed');
   expect(chapterState(db, id(1))).toBe('gagal');
+});
+
+test('tanpa izin, isi bab tidak diambil dan tidak dikirim ke AI walau pekerjaannya terlanjur antre', async () => {
+  const locked = seedNovel(db, 'terkunci', { rights: 'belum_diverifikasi', allowTranslation: false });
+  ids = seedChapters(db, locked, [1, 2]);
+  db.update(chapters).set({ paragraphsSrc: null }).where(eq(chapters.id, id(1))).run();
+  openChapter(db, id(1));
+  expect(db.select().from(jobs).all()).toEqual([]);
+  enqueue(db, { type: 'fetch_chapter', targetId: id(1), priority: 0 });
+  enqueue(db, { type: 'translate_chapter', targetId: id(2), priority: 0 });
+  await worker.processNext('source');
+  await worker.processNext('ai');
+  expect(fetched).toEqual([]);
+  expect(ai.requests).toEqual([]);
+  expect(chapter(1).fetchError).toContain('Izin isi karya ini belum dicatat');
+  expect(chapterState(db, id(1))).toBe('terkunci');
+});
+
+test('terjemahan baru menunggu tinjauan, dan versinya dicatat', async () => {
+  ids = seedChapters(db, novelId, [1]);
+  openChapter(db, id(1));
+  await worker.processNext('ai');
+  expect(chapter(1).translationState).toBe('tinjau');
+  expect(db.select().from(translations).all()).toMatchObject([
+    { chapterId: id(1), version: 1, state: 'tinjau', model: 'utama', provider: new URL(ai.baseUrl).host, createdAt: clock },
+  ]);
 });
 
 test('kuota habis: ditunda ke tengah malam WIB tanpa memanggil AI', async () => {
