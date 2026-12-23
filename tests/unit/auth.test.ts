@@ -9,7 +9,9 @@ import {
   OWNER_ID,
   RegisterForm,
   registerUser,
+  registrationOpen,
   setAccess,
+  setRegistration,
   syncAdminPassword,
   updateProfile,
 } from '@/lib/auth/users';
@@ -37,6 +39,14 @@ test('kata sandi disimpan sebagai hash', () => {
 test('akun tanpa kata sandi dan akun yang tidak ada tidak bisa masuk', () => {
   expect(checkLogin(db, 'admin', '')).toBeNull();
   expect(checkLogin(db, 'siapa', 'sandi')).toBeNull();
+});
+
+test('pendaftaran tertutup sampai admin membukanya', () => {
+  expect(registrationOpen(db)).toBe(false);
+  setRegistration(db, true);
+  expect(registrationOpen(db)).toBe(true);
+  setRegistration(db, false);
+  expect(registrationOpen(db)).toBe(false);
 });
 
 test('mendaftar: selalu menjadi pembaca biasa, dan bisa masuk dengan nama atau email', () => {

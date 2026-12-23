@@ -13,7 +13,7 @@ Platform baca novel dan komik di satu aplikasi. Ada akun pembaca, pustaka pribad
 | Admin | semua hal pembaca, ditambah halaman **Kelola**: karya, bab, gambar, impor, terjemahan, genre, orang, sumber, pengguna, dan AI |
 | Pembaca | membaca yang sudah terbit, menyimpan karya, menandai bab, melihat riwayat, mengatur tampilan, mengunduh datanya |
 
-Akun admin pertama bernama `admin` dengan kata sandi dari `ADMIN_PASSWORD`. Pembaca mendaftar sendiri di `/daftar`. Pendaftaran bisa ditutup di **Kelola > Pengguna**.
+Akun admin pertama bernama `admin` dengan kata sandi dari `ADMIN_PASSWORD`. Pendaftaran pembaca di `/daftar` tertutup sampai admin membukanya di **Kelola > Pengguna**.
 
 ## Aturan izin
 
