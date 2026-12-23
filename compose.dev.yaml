@@ -1,0 +1,34 @@
+# Lingkungan pengembangan. Node tidak dipasang di server, jadi semua perintah
+# dijalankan lewat ./dev atau ./dev-e2e.
+name: novel-reader-dev
+services:
+  app:
+    image: node:24-bookworm-slim
+    user: "1000:1000"
+    working_dir: /app
+    mem_limit: 2g
+    init: true
+    command: sleep infinity
+    environment:
+      HOME: /tmp
+      npm_config_cache: /app/.npm-cache
+      npm_config_update_notifier: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=1536
+    volumes:
+      - .:/app
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.66.1
+    profiles: [e2e]
+    user: "1000:1000"
+    working_dir: /app
+    mem_limit: 2g
+    init: true
+    ipc: host
+    command: sleep infinity
+    environment:
+      HOME: /tmp
+      npm_config_cache: /app/.npm-cache
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - .:/app

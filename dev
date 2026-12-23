@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Menjalankan perintah di container Node yang tetap hidup, contoh: ./dev npm test
+# Matikan dengan: docker compose -f compose.dev.yaml --profile e2e down
+set -euo pipefail
+cd "$(dirname "$0")"
+service="${DEV_SERVICE:-app}"
+compose=(docker compose -f compose.dev.yaml)
+[ -n "$("${compose[@]}" ps -q --status running "$service" 2>/dev/null)" ] || "${compose[@]}" up -d "$service" >/dev/null 2>&1
+tty=(-T); [ -t 0 ] && [ -t 1 ] && tty=()
+exec "${compose[@]}" exec "${tty[@]}" "$service" "$@"
