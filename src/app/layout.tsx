@@ -9,6 +9,8 @@ import type { ReactNode } from 'react';
 export const metadata: Metadata = {
   title: { default: 'Novel Saya', template: '%s | Novel Saya' },
   robots: { index: false, follow: false },
+  // Belum ada logo, jadi ikon kosong mencegah browser meminta favicon.ico.
+  icons: { icon: 'data:,' },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
