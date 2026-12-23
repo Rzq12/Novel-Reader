@@ -2,7 +2,7 @@ import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
 import { TAIL, translateChapter } from '../lib/ai/translate';
 import type { AiConfig } from '../lib/ai/client';
 import { writeTx, type Db } from '../lib/db/client';
-import { chapters, glossaryTerms, novels, type JobType } from '../lib/db/schema';
+import { chapters, glossaryTerms, modelTestResults, modelTests, novels, type JobType } from '../lib/db/schema';
 import { failActive, type Job } from '../lib/jobs/queue';
 import { reserveQuota } from '../lib/jobs/quota';
 import { getApiKey, getSettings } from '../lib/settings';
@@ -28,11 +28,13 @@ export interface Handler {
 
 const MAX_LIST_PAGES = 200;
 
-export function createHandlers(deps: WorkerDeps): Partial<Record<JobType, Handler>> {
+export function createHandlers(deps: WorkerDeps): Record<JobType, Handler> {
   const { db, secret, source, now, signal } = deps;
 
   const aiConfig = (): AiConfig => ({ baseUrl: getSettings(db).baseUrl, apiKey: getApiKey(db, secret) ?? '' });
   const chapterOf = (job: Job) => db.select().from(chapters).where(eq(chapters.id, job.targetId)).get();
+  const termsOf = (novelId: number) =>
+    db.select().from(glossaryTerms).where(eq(glossaryTerms.novelId, novelId)).all();
   const spendQuota = (job: Job) => {
     if (!reserveQuota(db, job.id, getSettings(db).dailyLimit, now())) throw new QuotaError('Batas harian tercapai.');
   };
@@ -115,7 +117,7 @@ export function createHandlers(deps: WorkerDeps): Partial<Record<JobType, Handle
           {
             title: chapter.titleSrc,
             paragraphs: chapter.paragraphsSrc,
-            terms: db.select().from(glossaryTerms).where(eq(glossaryTerms.novelId, chapter.novelId)).all(),
+            terms: termsOf(chapter.novelId),
             previousTail: previous?.paragraphs?.slice(-TAIL) ?? [],
             style,
           },
@@ -138,6 +140,39 @@ export function createHandlers(deps: WorkerDeps): Partial<Record<JobType, Handle
       },
       failed: (job, message) =>
         void db.update(chapters).set({ translateError: message }).where(eq(chapters.id, job.targetId)).run(),
+    },
+
+    model_test: {
+      async run(job) {
+        const row = db
+          .select({ model: modelTestResults.model, chapter: chapters })
+          .from(modelTestResults)
+          .innerJoin(modelTests, eq(modelTests.id, modelTestResults.testId))
+          .innerJoin(chapters, eq(chapters.id, modelTests.chapterId))
+          .where(eq(modelTestResults.id, job.targetId))
+          .get();
+        if (!row?.chapter.paragraphsSrc) return;
+        spendQuota(job);
+        const started = now().getTime();
+        const { title, paragraphs } = await translateChapter(
+          aiConfig(),
+          [row.model],
+          {
+            title: row.chapter.titleSrc,
+            paragraphs: row.chapter.paragraphsSrc,
+            terms: termsOf(row.chapter.novelId),
+            previousTail: [],
+            style: getSettings(db).style,
+          },
+          signal,
+        );
+        db.update(modelTestResults)
+          .set({ title, paragraphs, error: null, durationMs: now().getTime() - started })
+          .where(eq(modelTestResults.id, job.targetId))
+          .run();
+      },
+      failed: (job, message) =>
+        void db.update(modelTestResults).set({ error: message }).where(eq(modelTestResults.id, job.targetId)).run(),
     },
   };
 }

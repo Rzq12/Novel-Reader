@@ -14,6 +14,8 @@ const BACKOFF_SECONDS = [30, 120, 600, 1800];
 /** Galat yang pesannya boleh dibaca pemilik. */
 const KNOWN = [AiOutputError, AiModelError, SourceNotFoundError, ChapterUnavailableError, ParseError];
 
+const isUnknownModel = (error: unknown) => error instanceof AiModelError && error.status === 404;
+
 export function createWorker(deps: WorkerDeps) {
   const { db, secret, now } = deps;
   const handlers = createHandlers(deps);
@@ -30,7 +32,6 @@ export function createWorker(deps: WorkerDeps) {
 
     const handler = handlers[job.type];
     try {
-      if (!handler) throw new Error(`Jenis pekerjaan ${job.type} belum didukung.`);
       await handler.run(job);
       complete(db, job.id);
       failures[lane] = 0;
@@ -42,9 +43,9 @@ export function createWorker(deps: WorkerDeps) {
       }
       if (error instanceof QuotaError) defer(db, job.id, nextWibMidnight(now()));
       else if (error instanceof SourceBlockedError) defer(db, job.id, now());
-      else if (error instanceof AiAuthError || (error instanceof AiModelError && error.status === 404)) {
+      else if (error instanceof AiAuthError || (isUnknownModel(error) && job.type !== 'model_test')) {
         defer(db, job.id, now());
-        stopLane(db, lane, error.message);
+        stopLane(db, lane, (error as Error).message);
       } else if (error instanceof AiTransientError || error instanceof SourceTransientError) {
         const seconds = BACKOFF_SECONDS[Math.min(failures[lane]++, BACKOFF_SECONDS.length - 1)]!;
         const wait = (error instanceof AiTransientError ? error.retryAfterMs : undefined) ?? seconds * 1000;
@@ -55,7 +56,7 @@ export function createWorker(deps: WorkerDeps) {
         if (!known) console.error(`Pekerjaan ${job.type} #${job.id} gagal:`, error);
         const message = known ? (error as Error).message : 'Terjadi kesalahan yang tidak dikenal.';
         fail(db, job.id, message);
-        handler?.failed(job, message);
+        handler.failed(job, message);
       }
     }
     return true;
