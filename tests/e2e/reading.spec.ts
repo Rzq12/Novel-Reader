@@ -1,6 +1,6 @@
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { API_KEY, PASSWORD } from './constants';
-import { inspectPage, problems, watch } from './checks';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { API_KEY, PASSWORD, USERNAME } from './constants';
+import { fresh, inspectPage, login, problems, watch } from './checks';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -23,24 +23,15 @@ async function type(control: Locator, text: string, on: Page = page): Promise<vo
   await on.keyboard.press('ControlOrMeta+A');
   await on.keyboard.type(text);
 }
-async function login(on: Page): Promise<void> {
-  await on.goto('/');
-  await expect(on).toHaveURL(/\/login$/);
-  await type(on.getByLabel('Kata sandi'), PASSWORD, on);
-  await use(on.getByRole('button', { name: 'Masuk' }), on);
-  await expect(on.getByRole('heading', { name: 'Novel Saya' })).toBeVisible();
-}
 const link = (name: string | RegExp) => page.getByRole('link', { name, exact: typeof name === 'string' });
 const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const heading = (name: string | RegExp) => page.getByRole('heading', { name, exact: typeof name === 'string' });
 const paragraph = (n: number, on: Page = page) => on.locator(`[data-p="${n}"]`);
 const topOf = (n: number, on: Page = page) => paragraph(n, on).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+/** Batas bawah bilah atas, tempat paragraf yang sedang dibaca diletakkan. */
+const readingEdge = (on: Page = page) => on.locator('[data-bar]').evaluate((el) => (el as HTMLElement).offsetHeight + 8);
 
 const inspect = (name: string) => inspectPage(page, name);
-
-const fresh = async (browser: Browser) => {
-  const { baseURL, viewport, hasTouch, isMobile, deviceScaleFactor, userAgent } = test.info().project.use;
-  return browser.newContext({ baseURL, viewport, hasTouch, isMobile, deviceScaleFactor, userAgent, locale: 'id-ID' });
-};
 
 test.beforeAll(async ({ browser }) => {
   keyboard = test.info().project.name === 'laptop';
@@ -49,46 +40,111 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(() => context.close());
 
-test('login: salah ditolak, benar masuk ke rak kosong', async () => {
+test('login: salah ditolak, benar masuk ke pustaka kosong', async () => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);
   await inspect('login');
+  await type(page.getByLabel('Nama pengguna atau email'), USERNAME);
   await type(page.getByLabel('Kata sandi'), 'salah-sekali');
   await use(button('Masuk'));
   await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
-  await login(page);
-  await expect(page.getByText('Belum ada novel. Tempel tautan dari HangulPlanet untuk mulai.')).toBeVisible();
-  await inspect('rak-kosong');
+  await type(page.getByLabel('Nama pengguna atau email'), USERNAME);
+  await type(page.getByLabel('Kata sandi'), PASSWORD);
+  await use(button('Masuk'));
+  await expect(heading(/^Selamat /)).toBeVisible();
+  await expect(heading('Pustaka masih kosong')).toBeVisible();
+  await inspect('pustaka-kosong');
 });
 
-test('menambah novel: tautan salah dijelaskan, tautan benar mengambil daftar bab', async () => {
-  await use(link('Tambah novel'));
-  await type(page.getByLabel('Tautan novel di HangulPlanet'), 'https://contoh.id/novel/x');
-  await use(button('Ambil novel'));
+test('impor: tautan salah dijelaskan, tautan benar menunggu tinjauan sebelum terbit', async () => {
+  await use(link('Impor karya'));
+  const links = page.getByLabel('Tautan novel di HangulPlanet');
+  await type(links, 'https://contoh.id/novel/x');
+  await use(button('Masukkan ke antrean'));
   await expect(page.getByText('Tautan ini bukan halaman novel HangulPlanet.')).toBeVisible();
-  await expect(page.getByLabel('Tautan novel di HangulPlanet')).toHaveValue('https://contoh.id/novel/x');
-  await inspect('tambah-salah');
-  await type(page.getByLabel('Tautan novel di HangulPlanet'), 'https://hangulplanet.com/novel/contoh/chapter-1');
-  await use(button('Ambil novel'));
-  await expect(page.getByText('Mengambil daftar bab. Novel panjang bisa butuh beberapa menit.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '120 bab' })).toBeVisible({ timeout: 15_000 });
+  await expect(links).toHaveValue('https://contoh.id/novel/x');
+  await inspect('impor-salah');
+  await type(links, 'https://hangulplanet.com/novel/contoh/chapter-1');
+  await use(button('Masukkan ke antrean'));
+  await use(link('Lihat impor'));
+  await expect(button('Setujui dan terbitkan')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('120 tautan', { exact: false }).first()).toBeVisible();
+  await inspect('impor-tinjau');
+  await use(button('Setujui dan terbitkan'));
+  await expect(page).toHaveURL(/\/admin\/karya\/1$/);
+  await expect(heading('Novel Contoh')).toBeVisible();
+
+  await page.goto('/admin/impor');
+  await type(links, 'https://hangulplanet.com/novel/contoh');
+  await use(button('Masukkan ke antrean'));
+  await expect(page.getByText('Karya ini sudah ada.')).toBeVisible();
+});
+
+test('tanpa izin, pembaca hanya melihat keterangan karya dan tautan ke sumbernya', async ({ browser }) => {
+  const other = await fresh(browser);
+  const reader = watch(await other.newPage());
+  await reader.goto('/daftar');
+  await inspectPage(reader, 'daftar');
+  await reader.getByLabel('Nama pengguna').fill('pembaca');
+  await reader.getByLabel('Nama tampilan').fill('Pembaca Baru');
+  await reader.getByLabel('Kata sandi').fill('sandi-pembaca-baru');
+  await reader.getByRole('button', { name: 'Buat akun' }).click();
+  await expect(reader.getByRole('heading', { level: 1, name: /Pembaca Baru$/ })).toBeVisible();
+  await expect(reader.getByRole('link', { name: 'Kelola' })).toHaveCount(0);
+
+  await reader.goto('/novel/1');
+  await expect(reader.getByText('Halaman ini hanya memuat keterangan karya.', { exact: false })).toBeVisible();
+  await expect(reader.getByRole('link', { name: 'Baca di HangulPlanet' })).toHaveAttribute('href', 'https://hangulplanet.com/novel/contoh');
+  await inspectPage(reader, 'karya-tanpa-izin');
+  await reader.goto('/novel/1/bab/1');
+  await expect(reader.getByRole('heading', { name: 'Isi bab tidak tersedia di sini' })).toBeVisible();
+  await expect(reader.getByRole('link', { name: 'Baca di situs aslinya' })).toHaveAttribute('href', 'https://hangulplanet.com/novel/contoh/chapter-1');
+  await inspectPage(reader, 'bab-tanpa-izin');
+  await other.close();
+});
+
+test('izin dicatat: dasar izin wajib diisi, lalu terjemahan aktif', async () => {
+  await page.goto('/admin/karya/1');
+  const licensed = page.getByRole('radio', { name: /^Berizin/ });
+  if (keyboard) {
+    await page.getByRole('radio', { name: /^Belum diperiksa/ }).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(licensed).toBeChecked();
+  } else await licensed.tap();
+  await use(button('Simpan perubahan'));
+  await expect(page.getByText('Tulis dasar izinnya', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Dasar izin')).toBeFocused();
+  await inspect('izin-kurang');
+  await type(page.getByLabel('Dasar izin'), 'Izin contoh untuk tes.');
+  const translate = page.getByRole('checkbox', { name: /Boleh diterjemahkan/ });
+  await translate.focus();
+  await translate.press('Space');
+  await use(button('Simpan perubahan'));
+  await expect(page.getByText('Tersimpan.', { exact: true })).toBeVisible();
+  await expect(button('Terjemahkan semua bab')).toBeVisible();
+});
+
+test('halaman karya, daftar bab, dan perbarui', async () => {
+  await use(link('Lihat halaman karya'));
   await expect(page.getByRole('heading', { level: 1, name: 'Novel Contoh' })).toBeVisible();
-  await inspect('novel');
-});
-
-test('halaman daftar bab dan perbarui', async () => {
-  await use(link('101 sampai 120'));
+  await inspect('karya');
+  await use(link('Lihat semua 120 bab'));
+  await use(link('Halaman 2').first());
   await expect(link(/Judul 120/)).toBeVisible();
-  await use(link('1 sampai 100'));
+  await inspect('daftar-bab');
+  await use(link('Halaman 1').first());
   await expect(link(/Judul 100\b/)).toBeVisible();
+  await use(link('Kembali ke karya'));
   await use(button('Perbarui daftar bab'));
-  await expect(page.getByText('Mengambil daftar bab.', { exact: false })).toBeVisible();
-  await expect(page.getByText('Mengambil daftar bab.', { exact: false })).toBeHidden({ timeout: 15_000 });
+  const loading = page.getByText('Mengambil daftar bab.', { exact: false });
+  await expect(loading).toBeVisible();
+  await expect(loading).toBeHidden({ timeout: 15_000 });
 });
 
-test('membaca: Inggris dulu, terjemahan muncul setelah diminta, EN di paragraf yang sama', async () => {
-  await use(link('Mulai bab 1'));
-  await expect(page).toHaveURL(/\/bab\/1$/);
+test('membaca: teks asli dulu, terjemahan muncul setelah diminta, EN di paragraf yang sama', async () => {
+  await use(link('Mulai membaca (Bab 1)'));
+  await expect(page).toHaveURL(/\/novel\/1\/bab\/1$/);
   await expect(paragraph(0)).toContainText('Chapter 1 paragraph 1.', { timeout: 15_000 });
   await inspect('baca-inggris');
   await expect(button('Terjemahan siap, tampilkan')).toBeVisible({ timeout: 15_000 });
@@ -99,7 +155,8 @@ test('membaca: Inggris dulu, terjemahan muncul setelah diminta, EN di paragraf y
   await expect(page.getByRole('heading', { level: 1, name: /Judul Terjemahan/ })).toBeVisible();
   await inspect('baca-terjemahan');
 
-  await paragraph(20).evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 56));
+  const edge = await readingEdge();
+  await paragraph(20).evaluate((el, top) => window.scrollBy(0, el.getBoundingClientRect().top - top), edge);
   const before = await topOf(20);
   await use(button('EN: teks Inggris'));
   await expect(paragraph(20)).toContainText('Chapter 1 paragraph 21.');
@@ -109,23 +166,46 @@ test('membaca: Inggris dulu, terjemahan muncul setelah diminta, EN di paragraf y
   await expect(paragraph(20)).toContainText('Terjemahan paragraf 21');
 });
 
-test('tampilan bacaan diatur, ditutup dengan Escape, dan bertahan setelah dimuat ulang', async () => {
-  await use(button('Aa: tampilan bacaan'));
-  const dialog = page.getByRole('dialog', { name: 'Tampilan bacaan' });
+test('terjemahan baru sampai ke pembaca setelah disetujui', async ({ browser }) => {
+  const other = await fresh(browser);
+  const reader = watch(await other.newPage());
+  await login(reader, 'pembaca', 'sandi-pembaca-baru');
+  await reader.goto('/novel/1/bab/1');
+  await expect(paragraph(0, reader)).toContainText('Chapter 1 paragraph 1.');
+  await expect(reader.getByText('Terjemahan paragraf 1', { exact: false })).toHaveCount(0);
+
+  const waiting = page.getByText('Terjemahan versi 1 menunggu tinjauan.', { exact: false });
+  await expect(waiting).toBeVisible();
+  await use(button('Setujui dan terbitkan'));
+  await expect(waiting).toBeHidden();
+
+  await reader.reload();
+  await expect(paragraph(0, reader)).toContainText('Terjemahan paragraf 1');
+  await other.close();
+});
+
+test('pengaturan baca diubah, ditutup dengan Escape, dan bertahan setelah dimuat ulang', async () => {
+  const saved = () => page.waitForResponse((r) => r.url().endsWith('/api/prefs') && r.ok());
+  await use(button('Pengaturan baca'));
+  const dialog = page.getByRole('dialog', { name: 'Pengaturan Baca' });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Gelap').press('Space');
-  await dialog.getByLabel(/Ukuran huruf/).press('ArrowRight');
-  await dialog.getByLabel(/Jarak baris/).press('ArrowRight');
-  await expect(dialog.getByText('Ukuran huruf: 20')).toBeVisible();
-  await inspect('tampilan-bacaan');
+  await dialog.getByRole('button', { name: 'Night Ink' }).press('Space');
+  await dialog.getByRole('slider', { name: 'Ukuran huruf' }).press('ArrowRight');
+  await expect(dialog.getByText('20px', { exact: true })).toBeVisible();
+  const stored = saved();
+  await dialog.getByRole('button', { name: '1,9' }).press('Space');
+  await inspect('pengaturan-baca');
+  await stored;
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(button('Aa: tampilan bacaan')).toBeFocused();
+  await expect(button('Pengaturan baca')).toBeFocused();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(paragraph(0)).toHaveCSS('font-size', '20px');
-  await use(button('Aa: tampilan bacaan'));
-  await dialog.getByLabel('Ikuti perangkat').press('Space');
+  await use(button('Pengaturan baca'));
+  const restored = saved();
+  await dialog.getByRole('button', { name: 'Sage Paper' }).press('Space');
+  await restored;
   await use(dialog.getByRole('button', { name: 'Tutup' }));
   await expect(dialog).toBeHidden();
 });
@@ -147,45 +227,47 @@ test('bab berikutnya sudah siap, dan posisi berlanjut di perangkat lain', async 
   const other = await fresh(browser);
   const second = watch(await other.newPage());
   await login(second);
-  await use(second.getByRole('link', { name: 'Lanjut bab 2' }), second);
+  await use(second.getByRole('link', { name: 'Lanjut Bab 2', exact: true }), second);
   await expect(paragraph(last, second)).toBeInViewport();
-  expect(Math.abs((await topOf(last, second)) - 56)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await topOf(last, second)) - (await readingEdge(second)))).toBeLessThanOrEqual(2);
 
   // Perangkat kedua maju ke bab 3. Tab lama yang dimuat ulang di bab 2 tidak boleh menggesernya.
   const openedOn = (target: Page) => target.waitForResponse((r) => r.url().endsWith('/open') && r.ok());
   const third = openedOn(second);
-  await use(second.getByRole('link', { name: 'Bab 3' }), second);
+  await use(second.getByRole('link', { name: 'Bab 3', exact: true }), second);
   await third;
   const reloaded = openedOn(page);
   await page.reload();
   await reloaded;
   await other.close();
 
-  await use(link('Novel Contoh'));
-  await expect(page.getByRole('heading', { name: '120 bab' })).toBeVisible();
-  await use(link('Novel Saya'));
-  await expect(page.getByText('Bab 3 dari 120 bab')).toBeVisible();
-  await inspect('rak');
+  await use(link('Kembali ke Novel Contoh'));
+  await expect(page.getByText(/^Bab 3 dari 120/)).toBeVisible();
+  await use(link('Kembali ke Pustaka'));
+  await expect(link('Lanjut Bab 3')).toBeVisible();
+  await inspect('pustaka');
 });
 
-test('pengaturan: isian salah dijelaskan, API key tidak pernah dikirim ke browser', async () => {
-  await use(link('Pengaturan'));
+test('pengaturan AI: isian salah dijelaskan, API key tidak pernah dikirim ke browser', async () => {
+  await use(link('Kelola'));
+  await inspect('kelola');
+  await use(link('AI'));
   await expect(page.getByText('Server AI tersambung, 2 model tersedia.')).toBeVisible();
   expect(await page.content()).not.toContain(API_KEY);
   await type(page.getByLabel('Batas bab per hari'), '0');
   await use(button('Simpan pengaturan'));
-  await expect(page.getByText('Perbaiki: Isi angka 1 sampai 1000.')).toBeVisible();
+  await expect(page.getByText('Isi angka 1 sampai 1000.', { exact: false })).toBeVisible();
   await expect(page.getByText('Belum tersimpan. Periksa kolom yang diberi keterangan.')).toBeVisible();
   await expect(page.getByLabel('Batas bab per hari')).toHaveValue('0');
   await expect(page.getByLabel('Batas bab per hari')).toBeFocused();
-  await inspect('pengaturan');
+  await inspect('pengaturan-ai');
   await type(page.getByLabel('Batas bab per hari'), '50');
   await type(page.getByLabel('Model cadangan'), 'model-b');
   await use(button('Simpan pengaturan'));
   await expect(page.getByText('Tersimpan.', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Batas bab per hari')).toHaveValue('50');
-  await expect(page.getByText('dari 50 bab.', { exact: false })).toBeVisible();
+  await expect(page.getByText(/dari 50 bab$/)).toBeVisible();
 });
 
 test('membandingkan model dan memilih salah satunya', async () => {
@@ -202,7 +284,7 @@ test('membandingkan model dan memilih salah satunya', async () => {
   await use(button('Pakai model ini: model-b'));
   await expect(page.getByText('Model utama saat ini')).toBeVisible();
   await use(link('Bandingkan lagi'));
-  await expect(page.getByRole('heading', { name: 'Bandingkan model' })).toBeVisible();
+  await expect(heading('Bandingkan Model')).toBeVisible();
 });
 
 test('alamat yang salah dijelaskan', async () => {
@@ -212,8 +294,8 @@ test('alamat yang salah dijelaskan', async () => {
   await expect(page.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible();
   await inspect('tidak-ditemukan');
   problems.length = before; // Browser selalu mencatat jawaban 404 sebagai galat.
-  await use(link('Kembali ke rak buku'));
-  await expect(page.getByRole('heading', { name: 'Novel Saya' })).toBeVisible();
+  await use(link('Kembali ke Pustaka'));
+  await expect(heading(/^Selamat /)).toBeVisible();
 });
 
 test('login berhasil walau JavaScript belum siap', async ({ browser }) => {
@@ -221,15 +303,16 @@ test('login berhasil walau JavaScript belum siap', async ({ browser }) => {
   const plain = await browser.newContext({ baseURL, javaScriptEnabled: false });
   const early = await plain.newPage();
   await early.goto('/login');
+  await early.getByLabel('Nama pengguna atau email').fill(USERNAME);
   await early.getByLabel('Kata sandi').fill(PASSWORD);
   await early.getByRole('button', { name: 'Masuk' }).click();
-  await expect(early.getByRole('heading', { name: 'Novel Saya' })).toBeVisible();
+  await expect(early.getByRole('heading', { level: 1, name: /^Selamat / })).toBeVisible();
   await plain.close();
 });
 
 test('tanpa login, isi tidak bocor', async ({ browser }) => {
   const stranger = await fresh(browser);
-  for (const path of ['/', '/novel/1', '/novel/1/bab/1', '/pengaturan']) {
+  for (const path of ['/', '/jelajah', '/cari', '/novel/1', '/novel/1/bab', '/novel/1/bab/1', '/pengaturan', '/admin', '/admin/karya/1']) {
     const res = await stranger.request.get(path);
     expect(res.url()).toMatch(/\/login$/);
     expect(await res.text()).not.toMatch(/Novel Contoh|Terjemahan paragraf|Chapter 1 paragraph/);
@@ -239,7 +322,10 @@ test('tanpa login, isi tidak bocor', async ({ browser }) => {
   const visitors: Record<string, string>[] = [{}, { cookie: '__Host-sesi=karangan' }];
   for (const headers of visitors) {
     expect((await stranger.request.get('/api/chapters/1/state', { headers })).status()).toBe(401);
+    expect((await stranger.request.get('/api/arsip', { headers })).status()).toBe(401);
+    expect((await stranger.request.get('/api/works/1/chapters', { headers })).status()).toBe(401);
     expect((await stranger.request.post('/api/chapters/1/open', { headers: { ...headers, origin } })).status()).toBe(401);
+    expect((await stranger.request.post('/api/admin/unggah', { headers: { ...headers, origin }, data: {} })).status()).toBe(401);
   }
   const page1 = await stranger.request.get('/novel/1/bab/1', { headers: { cookie: '__Host-sesi=karangan' } });
   expect(await page1.text()).not.toMatch(/Novel Contoh|Terjemahan paragraf|Chapter 1 paragraph/);

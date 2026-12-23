@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tes browser terhadap aplikasi dari image produksi, dengan sumber novel dan AI tiruan.
-# SKIP_BUILD=1 ./e2e memakai image yang sudah ada.
+# SKIP_BUILD=1 ./e2e memakai image yang sudah ada. PROYEK=galeri,kelola ./e2e hanya menjalankan proyek itu.
 set -euo pipefail
 cd "$(dirname "$0")"
 image=novel-reader:uji
@@ -10,4 +10,4 @@ export DEV_SERVICE=e2e
 # Dibongkar di dalam container, karena Windows tidak mengizinkan docker cp membuat symlink.
 docker run --rm "$image" tar -cf - . | ./dev tar -xf - --no-overwrite-dir -C dist/image
 ./dev npm run build:e2e --silent -- --log-level=warning
-./dev npx playwright test "$@"
+./dev env "PROYEK=${PROYEK:-}" "PEKERJA=${PEKERJA:-}" npx playwright test "$@"

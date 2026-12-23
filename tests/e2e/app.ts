@@ -1,15 +1,18 @@
+import './clock';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { syncAdminPassword } from '../../src/lib/auth/password';
+import { pathToFileURL } from 'node:url';
+import { syncAdminPassword } from '../../src/lib/auth/users';
 import { openDb } from '../../src/lib/db/client';
 import { saveSettings } from '../../src/lib/settings';
 import { runWorker } from '../../src/worker/run';
 import { goodAnswer, startFakeAi } from '../helpers/fake-ai';
 import { chapterPage, listPage } from '../helpers/fixtures';
 import { API_KEY, PASSWORD } from './constants';
+import { seedGallery } from './gallery';
 import { seedHardStates } from './seed';
 
 /**
@@ -19,13 +22,14 @@ import { seedHardStates } from './seed';
 const dataDir = mkdtempSync(path.join(tmpdir(), 'novel-e2e-'));
 const secret = 'rahasia-khusus-tes-browser-1234567890';
 const port = process.env.PORT!;
+const server = process.env.SERVER ?? 'dist/image/server.js';
 const CHAPTERS = 120;
 const PER_PAGE = 40;
 
 const ai = await startFakeAi(async (req, index) => {
   // Terjemahan pertama lebih lama dari jeda pemeriksaan halaman (5 detik), supaya teks Inggris sempat tampil.
   await delay(index === 0 ? 7000 : 1000);
-  return req.model === 'model-rusak' ? { status: 404 } : { text: goodAnswer(req) };
+  return req.model === 'model-rusak' ? { status: 404 } : { text: goodAnswer(req, '', process.env.SEED === 'galeri' ? 45 : 12) };
 });
 
 const source = {
@@ -44,10 +48,11 @@ const source = {
 
 const db = openDb(path.join(dataDir, 'novel.db'));
 syncAdminPassword(db, PASSWORD);
-if (process.env.SEED) seedHardStates(db, secret, ai.baseUrl);
+if (process.env.SEED === 'keadaan') seedHardStates(db, secret, ai.baseUrl);
 else saveSettings(db, secret, { baseUrl: ai.baseUrl, apiKey: API_KEY, mainModel: 'model-a', windowSize: 1 });
+if (process.env.SEED === 'galeri') await seedGallery(db, dataDir, new Date());
 
-const web = spawn(process.execPath, ['dist/image/server.js'], {
+const web = spawn(process.execPath, ['--import', pathToFileURL(path.resolve('dist/e2e/clock.mjs')).href, server], {
   stdio: 'inherit',
   env: {
     ...process.env,
