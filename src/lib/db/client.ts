@@ -18,6 +18,9 @@ export function openDb(file: string): Db {
   return db;
 }
 
+/** Transaksi yang menulis. Mengunci sejak awal, supaya baca lalu tulis tidak gagal saat proses lain ikut menulis. */
+export const writeTx = <T>(db: Db, run: () => T): T => db.transaction(run, { behavior: 'immediate' });
+
 const holder = globalThis as { __novelDb?: Db };
 
 /** Koneksi bersama untuk proses web. */

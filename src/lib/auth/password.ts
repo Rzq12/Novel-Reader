@@ -1,5 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import type { Db } from '../db/client';
+import { writeTx, type Db } from '../db/client';
 import { sessions } from '../db/schema';
 import { readSetting, writeSetting } from '../settings';
 
@@ -18,7 +18,7 @@ export function syncAdminPassword(db: Db, password: string): void {
   if (verifyPassword(db, password)) return;
   const salt = randomBytes(16);
   const value = `${salt.toString('base64url')}.${derive(password, salt).toString('base64url')}`;
-  db.transaction(() => {
+  writeTx(db, () => {
     writeSetting(db, KEY, value);
     db.delete(sessions).run();
   });

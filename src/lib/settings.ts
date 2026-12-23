@@ -1,6 +1,6 @@
 import { inArray } from 'drizzle-orm';
 import { decrypt, encrypt } from './crypto';
-import type { Db } from './db/client';
+import { writeTx, type Db } from './db/client';
 import { settings } from './db/schema';
 
 export const DEFAULT_STYLE = [
@@ -60,7 +60,7 @@ export function getApiKey(db: Db, secret: string): string | null {
 }
 
 export function saveSettings(db: Db, secret: string, patch: SettingsPatch): void {
-  db.transaction(() => {
+  writeTx(db, () => {
     for (const key of KEYS) if (patch[key] !== undefined) writeSetting(db, key, JSON.stringify(patch[key]));
     if (patch.apiKey) writeSetting(db, 'apiKey', encrypt(patch.apiKey, secret));
   });

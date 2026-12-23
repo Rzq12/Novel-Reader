@@ -1,4 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { expect, test } from 'vitest';
+import { openDb, writeTx } from '@/lib/db/client';
 import { glossaryTerms, jobs } from '@/lib/db/schema';
 import { seedChapters, seedNovel, testDb } from '../helpers/db';
 
@@ -29,4 +33,15 @@ test('pekerjaan aktif tidak bisa ganda, tetapi boleh diulang setelah selesai', (
 test('bab harus punya novel', () => {
   const db = testDb();
   expect(() => seedChapters(db, 999, [1])).toThrow();
+});
+
+test('transaksi tulis mengunci sejak awal, jadi web dan worker tidak bertabrakan', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'novel-'));
+  const [web, worker] = [openDb(path.join(dir, 'a.db')), openDb(path.join(dir, 'a.db'))];
+  worker.$client.pragma('busy_timeout = 0');
+  writeTx(web, () => expect(() => seedNovel(worker)).toThrow(/locked/));
+  expect(seedNovel(worker)).toBe(1);
+  web.$client.close();
+  worker.$client.close();
+  rmSync(dir, { recursive: true });
 });
