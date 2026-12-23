@@ -14,6 +14,8 @@ export interface FakeReply {
   finish?: string;
   /** Putus sambungan setelah mengirim teks. */
   cut?: boolean;
+  /** Tidak pernah menjawab. */
+  hang?: boolean;
   /** Galat yang dikirim di dalam aliran, seperti sebagian perantara AI. */
   streamError?: Record<string, unknown>;
 }
@@ -29,6 +31,7 @@ export async function startFakeAi(reply: (req: FakeRequest, index: number) => Fa
       res.writeHead(r.status, r.headers);
       return void res.end(JSON.stringify({ error: { message: `ditolak ${req.headers.authorization}` } }));
     }
+    if (r.hang) return;
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const send = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     const text = r.text ?? '';

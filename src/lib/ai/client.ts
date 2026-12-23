@@ -24,6 +24,7 @@ export class AiOutputError extends Error {}
 export interface AiConfig {
   baseUrl: string;
   apiKey: string;
+  timeoutMs?: number;
 }
 export interface Message {
   role: 'system' | 'user';
@@ -43,8 +44,21 @@ export async function chat(
   cfg: AiConfig,
   req: { model: string; messages: Message[]; signal?: AbortSignal },
 ): Promise<string> {
-  const timeout = AbortSignal.timeout(TIMEOUT);
-  const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+  const timeout = AbortSignal.timeout(cfg.timeoutMs ?? TIMEOUT);
+  try {
+    return await complete(cfg, req, req.signal ? AbortSignal.any([req.signal, timeout]) : timeout);
+  } catch (error) {
+    // Dihitung sebagai percobaan gagal, supaya satu bab tidak menahan antrean selamanya.
+    if (timeout.aborted) throw new AiOutputError('AI terlalu lama menjawab.');
+    throw error;
+  }
+}
+
+async function complete(
+  cfg: AiConfig,
+  req: { model: string; messages: Message[] },
+  signal: AbortSignal,
+): Promise<string> {
   const res = await send(cfg, '/chat/completions', {
     method: 'POST',
     signal,

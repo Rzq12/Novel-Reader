@@ -113,3 +113,10 @@ test('daftar model', async () => {
   ai = await startFakeAi(() => ({}), ['b', 'a']);
   expect(await listModels({ baseUrl: ai.baseUrl, apiKey: KEY })).toEqual(['a', 'b']);
 });
+
+test('jawaban yang terlalu lama dihitung sebagai percobaan gagal', async () => {
+  ai = await startFakeAi(() => ({ hang: true }));
+  const cfg = { baseUrl: ai.baseUrl, apiKey: KEY, timeoutMs: 50 };
+  await expect(translateChapter(cfg, ['utama'], input)).rejects.toThrow(AiOutputError);
+  expect(ai.requests).toHaveLength(3);
+});

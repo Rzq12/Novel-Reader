@@ -1,0 +1,143 @@
+import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
+import { TAIL, translateChapter } from '../lib/ai/translate';
+import type { AiConfig } from '../lib/ai/client';
+import { writeTx, type Db } from '../lib/db/client';
+import { chapters, glossaryTerms, novels, type JobType } from '../lib/db/schema';
+import { failActive, type Job } from '../lib/jobs/queue';
+import { reserveQuota } from '../lib/jobs/quota';
+import { getApiKey, getSettings } from '../lib/settings';
+import type { SourceClient } from '../lib/sources/hangulplanet/client';
+import { parseChapter, parseChapterList, parseNovel, type ListedChapter } from '../lib/sources/hangulplanet/parse';
+
+export interface WorkerDeps {
+  db: Db;
+  secret: string;
+  source: SourceClient;
+  now: () => Date;
+  signal?: AbortSignal;
+}
+
+/** Batas harian tercapai. Pekerjaan dilanjutkan besok. */
+export class QuotaError extends Error {}
+
+export interface Handler {
+  run(job: Job): Promise<void>;
+  /** Mencatat kegagalan yang tidak akan membaik dengan sendirinya. */
+  failed(job: Job, message: string): void;
+}
+
+const MAX_LIST_PAGES = 200;
+
+export function createHandlers(deps: WorkerDeps): Partial<Record<JobType, Handler>> {
+  const { db, secret, source, now, signal } = deps;
+
+  const aiConfig = (): AiConfig => ({ baseUrl: getSettings(db).baseUrl, apiKey: getApiKey(db, secret) ?? '' });
+  const chapterOf = (job: Job) => db.select().from(chapters).where(eq(chapters.id, job.targetId)).get();
+  const spendQuota = (job: Job) => {
+    if (!reserveQuota(db, job.id, getSettings(db).dailyLimit, now())) throw new QuotaError('Batas harian tercapai.');
+  };
+
+  return {
+    refresh_novel: {
+      async run(job) {
+        const novel = db.select().from(novels).where(eq(novels.id, job.targetId)).get();
+        if (!novel) return;
+        const first = await source.get(novel.sourceUrl);
+        const info = parseNovel(first);
+        const found: ListedChapter[] = [];
+        let skipped = 0;
+        let pages = info.listPages;
+        for (let page = 1; page <= Math.min(pages, MAX_LIST_PAGES); page++) {
+          const html = page === 1 ? first : await source.get(`${novel.sourceUrl}?cpage=${page}`);
+          pages = Math.max(pages, parseNovel(html).listPages);
+          const list = parseChapterList(html);
+          found.push(...list.chapters);
+          skipped += list.skipped;
+        }
+        const notice =
+          found.length === 0
+            ? 'Belum ada bab yang bisa dibaca gratis di HangulPlanet.'
+            : skipped > 0
+              ? `${skipped} bab dilewati karena format alamatnya tidak dikenal.`
+              : null;
+        writeTx(db, () => {
+          for (const { number, title, url } of found)
+            db.insert(chapters).values({ novelId: novel.id, number, titleSrc: title, url }).onConflictDoNothing().run();
+          db.update(novels)
+            .set({ title: info.title, synopsis: info.synopsis, notice, lastCheckedAt: now().getTime() })
+            .where(eq(novels.id, novel.id))
+            .run();
+        });
+      },
+      failed: (job, message) =>
+        void db.update(novels).set({ notice: message }).where(eq(novels.id, job.targetId)).run(),
+    },
+
+    fetch_chapter: {
+      async run(job) {
+        const chapter = chapterOf(job);
+        if (!chapter || chapter.paragraphsSrc) return;
+        const { title, paragraphs } = parseChapter(await source.get(chapter.url));
+        db.update(chapters)
+          .set({ titleSrc: title || chapter.titleSrc, paragraphsSrc: paragraphs, fetchError: null })
+          .where(eq(chapters.id, chapter.id))
+          .run();
+      },
+      failed: (job, message) =>
+        writeTx(db, () => {
+          db.update(chapters).set({ fetchError: message }).where(eq(chapters.id, job.targetId)).run();
+          failActive(db, 'translate_chapter', job.targetId, message);
+        }),
+    },
+
+    translate_chapter: {
+      async run(job) {
+        const chapter = chapterOf(job);
+        if (!chapter?.paragraphsSrc || chapter.paragraphsId) return;
+        spendQuota(job);
+        const { mainModel, backupModel, style } = getSettings(db);
+        const previous = db
+          .select({ paragraphs: chapters.paragraphsId })
+          .from(chapters)
+          .where(
+            and(
+              eq(chapters.novelId, chapter.novelId),
+              lt(chapters.number, chapter.number),
+              isNotNull(chapters.paragraphsId),
+            ),
+          )
+          .orderBy(desc(chapters.number))
+          .limit(1)
+          .get();
+        const result = await translateChapter(
+          aiConfig(),
+          [mainModel, backupModel].filter((m): m is string => m !== null),
+          {
+            title: chapter.titleSrc,
+            paragraphs: chapter.paragraphsSrc,
+            terms: db.select().from(glossaryTerms).where(eq(glossaryTerms.novelId, chapter.novelId)).all(),
+            previousTail: previous?.paragraphs?.slice(-TAIL) ?? [],
+            style,
+          },
+          signal,
+        );
+        writeTx(db, () => {
+          db.update(chapters)
+            .set({
+              titleId: result.title,
+              paragraphsId: result.paragraphs,
+              model: result.model,
+              translateError: null,
+              translatedAt: now().getTime(),
+            })
+            .where(eq(chapters.id, chapter.id))
+            .run();
+          for (const term of result.terms)
+            db.insert(glossaryTerms).values({ ...term, novelId: chapter.novelId }).onConflictDoNothing().run();
+        });
+      },
+      failed: (job, message) =>
+        void db.update(chapters).set({ translateError: message }).where(eq(chapters.id, job.targetId)).run(),
+    },
+  };
+}

@@ -45,8 +45,11 @@ export function enqueue(db: Db, job: NewJob, now = new Date()): number {
   );
 }
 
-/** Mengambil pekerjaan berikutnya. Terjemahan dilewati selama teks aslinya belum ada. */
-export function claimNext(db: Db, lane: Lane, now: Date): Job | null {
+/**
+ * Mengambil pekerjaan berikutnya. Terjemahan dilewati selama teks aslinya belum ada.
+ * `skip` dipakai kalau satu jenis pekerjaan belum bisa dijalankan.
+ */
+export function claimNext(db: Db, lane: Lane, now: Date, skip?: JobType): Job | null {
   return db.transaction(
     (tx) => {
       const row = tx
@@ -61,6 +64,7 @@ export function claimNext(db: Db, lane: Lane, now: Date): Job | null {
             eq(jobs.lane, lane),
             eq(jobs.status, 'queued'),
             lte(jobs.runAfter, now.getTime()),
+            skip && ne(jobs.type, skip),
             or(ne(jobs.type, 'translate_chapter'), isNotNull(chapters.paragraphsSrc)),
           ),
         )
@@ -86,3 +90,11 @@ export const defer = (db: Db, id: number, runAfter: Date): void =>
 /** Dipanggil saat worker menyala: pekerjaan yang terputus dikerjakan ulang. */
 export const requeueRunning = (db: Db): number =>
   db.update(jobs).set({ status: 'queued' }).where(eq(jobs.status, 'running')).run().changes;
+
+/** Menggagalkan pekerjaan aktif yang tidak bisa lagi dikerjakan. */
+export const failActive = (db: Db, type: JobType, targetId: number, message: string): void =>
+  void db
+    .update(jobs)
+    .set({ status: 'failed', error: message })
+    .where(and(eq(jobs.type, type), eq(jobs.targetId, targetId), isActive))
+    .run();
