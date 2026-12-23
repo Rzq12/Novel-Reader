@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, type FormEvent, type ReactNode } from 'react';
+import { startTransition, useActionState, useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { MODEL_LIST_ID, ModelList } from '@/components/model-list';
 import type { Settings } from '@/lib/settings';
 import type { SettingsErrors } from '@/lib/settings-form';
@@ -8,11 +8,14 @@ import { submitSettings } from './actions';
 
 export function SettingsForm({ settings }: { settings: Settings }) {
   const [{ errors, savedAt }, action, pending] = useActionState(submitSettings, { errors: {}, savedAt: 0 });
+  const form = useRef<HTMLFormElement>(null);
+  // Kolom yang salah bisa berada di luar layar, jadi fokus dipindahkan ke sana.
+  useEffect(() => form.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus(), [errors]);
   // Dikirim sendiri supaya React tidak mengosongkan isian saat ada kolom yang salah.
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    startTransition(() => action(form));
+    const values = new FormData(event.currentTarget);
+    startTransition(() => action(values));
   };
   const field = (name: keyof SettingsErrors, help?: string) => ({
     id: name,
@@ -23,7 +26,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
   });
 
   return (
-    <form onSubmit={submit} noValidate className="mt-10 flex flex-col gap-12">
+    <form ref={form} onSubmit={submit} noValidate className="mt-10 flex flex-col gap-12">
       <Group title="Server AI">
         <Field name="baseUrl" label="Base URL" error={errors.baseUrl}>
           <input {...field('baseUrl')} type="url" inputMode="url" defaultValue={settings.baseUrl} />

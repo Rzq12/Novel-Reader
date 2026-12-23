@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { ChapterPage, ReadingStatus } from '@/lib/reading-page';
-import { request } from './request';
+import { progressSent, request } from './request';
 
 const POLL = 5000;
 
@@ -34,7 +34,7 @@ export function useChapterState({ chapterId, source, translation, status: initia
     const open = () => {
       if (document.visibilityState !== 'visible') return;
       setOpened(true);
-      void call('open');
+      void progressSent().then(() => call('open'));
     };
     open();
     document.addEventListener('visibilitychange', open);

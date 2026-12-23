@@ -1,5 +1,5 @@
 # Lingkungan pengembangan. Node tidak dipasang di server, jadi semua perintah
-# dijalankan lewat ./dev atau ./dev-e2e.
+# dijalankan lewat ./dev atau ./e2e.
 name: novel-reader-dev
 services:
   app:

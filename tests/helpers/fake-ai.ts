@@ -21,12 +21,12 @@ export interface FakeReply {
 }
 
 /** Server tiruan yang OpenAI-compatible. */
-export async function startFakeAi(reply: (req: FakeRequest, index: number) => FakeReply, models = ['model-a', 'model-b']) {
+export async function startFakeAi(reply: (req: FakeRequest, index: number) => FakeReply | Promise<FakeReply>, models = ['model-a', 'model-b']) {
   const requests: FakeRequest[] = [];
   const server = createServer(async (req, res) => {
     if (req.url === '/v1/models') return void res.end(JSON.stringify({ data: models.map((id) => ({ id })) }));
     const body = { ...JSON.parse(await read(req)), authorization: req.headers.authorization } as FakeRequest;
-    const r = reply(body, requests.push(body) - 1);
+    const r = await reply(body, requests.push(body) - 1);
     if (r.status && r.status >= 400) {
       res.writeHead(r.status, r.headers);
       return void res.end(JSON.stringify({ error: { message: `ditolak ${req.headers.authorization}` } }));

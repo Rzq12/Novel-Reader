@@ -72,7 +72,7 @@ export function Reader({ page, prefs: initialPrefs }: { page: ChapterPage; prefs
           <span className="sr-only">Bab {number}: </span>
           {title}
         </h1>
-        <ChapterStatus status={status} offline={offline} onRetry={retry} />
+        <ChapterStatus status={status} offline={offline} unseen={unseen} onRetry={retry} />
 
         <article
           lang={english ? 'en' : 'id'}
@@ -111,7 +111,7 @@ export function Reader({ page, prefs: initialPrefs }: { page: ChapterPage; prefs
       </main>
 
       {unseen && translation && (
-        <div role="status" className="fixed inset-x-0 bottom-0 z-10 border-t border-hue bg-bg p-3">
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-hue bg-bg p-3">
           <button type="button" onClick={() => show('id')} className="btn mx-auto flex w-full max-w-md">
             Terjemahan siap, tampilkan
           </button>

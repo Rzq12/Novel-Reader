@@ -10,3 +10,15 @@ export async function request<T>(url: string, body?: unknown, method: 'GET' | 'P
   if (!res.ok) throw new Error(`Permintaan gagal (${res.status})`);
   return (await res.json()) as T;
 }
+
+const MAX_WAIT = 3000;
+let sending: Promise<unknown> = Promise.resolve();
+
+export function sendProgress(chapterId: number, paragraph: number): void {
+  // Posisi berikutnya akan dikirim lagi, jadi kegagalan di sini tidak perlu mengganggu bacaan.
+  sending = request('/api/progress', { chapterId, paragraph }).catch(() => undefined);
+}
+
+/** Menunggu kiriman posisi terakhir, supaya posisi bab lama tidak menimpa bab yang baru dibuka. */
+export const progressSent = (): Promise<unknown> =>
+  Promise.race([sending, new Promise((done) => setTimeout(done, MAX_WAIT))]);

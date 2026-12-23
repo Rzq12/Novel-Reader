@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Tes browser terhadap aplikasi dari image produksi, dengan sumber novel dan AI tiruan.
+# SKIP_BUILD=1 ./e2e memakai image yang sudah ada.
+set -euo pipefail
+cd "$(dirname "$0")"
+image=novel-reader:uji
+[ -n "${SKIP_BUILD:-}" ] || docker build -q -t "$image" . >/dev/null
+rm -rf dist/image && mkdir -p dist/image
+box=$(docker create "$image"); trap 'docker rm -f "$box" >/dev/null' EXIT
+docker cp -q "$box:/app/." dist/image
+export DEV_SERVICE=e2e
+./dev npm run build:e2e --silent -- --log-level=warning
+./dev npx playwright test "$@"

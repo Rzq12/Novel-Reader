@@ -31,7 +31,7 @@ export default async function ModelTestResultPage({ params }: { params: Promise<
   const ready = test.results.filter((r) => r.paragraphs);
   return (
     <div data-hue={test.hue}>
-      <AppHeader current={null} />
+      <AppHeader current={null} wide />
       <main className="pb-24 pt-4">
         <Notices />
         <div className="mx-auto max-w-6xl px-4 pt-4">

@@ -6,10 +6,10 @@ const NAV = [
 ] as const;
 
 /** Di rak buku nama aplikasi menjadi judul halaman, di halaman lain menjadi jalan pulang. */
-export function AppHeader({ current }: { current: '/' | '/tambah' | '/pengaturan' | null }) {
+export function AppHeader({ current, wide = false }: { current: '/' | '/tambah' | '/pengaturan' | null; wide?: boolean }) {
   const name = 'font-display text-3xl font-extrabold leading-none';
   return (
-    <header className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-2">
+    <header className={`mx-auto flex ${wide ? 'max-w-6xl' : 'max-w-3xl'} items-center justify-between gap-4 px-4 py-2`}>
       {current === '/' ? (
         <h1 className={name}>Novel Saya</h1>
       ) : (

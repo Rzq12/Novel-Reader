@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Reader } from '@/components/reader/reader';
 import { DEFAULT_PREFS } from '@/lib/prefs';
@@ -34,13 +35,18 @@ const base: ChapterPage = {
 const translated: Partial<ChapterPage> = { titleId: 'Gerbang', translation: ['Satu.', 'Dua.', 'Tiga.'], status: DONE };
 const view = (page: Partial<ChapterPage>) => (
   <AppRouterContext.Provider value={router as never}>
-    <Reader page={{ ...base, ...page }} prefs={DEFAULT_PREFS} />
+    <Reader key={page.chapterId ?? base.chapterId} page={{ ...base, ...page }} prefs={DEFAULT_PREFS} />
   </AppRouterContext.Provider>
 );
 const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const visibility = (value: string) => {
   Object.defineProperty(document, 'visibilityState', { value, configurable: true });
   document.dispatchEvent(new Event('visibilitychange'));
+};
+/** Pemilik menggulir: ada gerakan jari atau roda mouse, lalu halaman bergeser. */
+const scroll = () => {
+  fireEvent.wheel(window);
+  fireEvent.scroll(window);
 };
 const progressCalls = () => calls.filter((c) => c.url === '/api/progress');
 
@@ -90,10 +96,13 @@ test('teks Inggris tetap tampil sampai pemilik menekan tombol', async () => {
   rerender(view(translated));
   expect(screen.getByText('One.')).toBeDefined();
   expect(screen.queryByText('Satu.')).toBeNull();
+  // Panel di atas teks tidak hilang, supaya teks yang sedang dibaca tidak meloncat.
+  expect(screen.getByText('Terjemahan sudah siap. Teks di bawah ini masih bahasa Inggris.')).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Terjemahan siap, tampilkan' }));
   expect(screen.getByText('Satu.')).toBeDefined();
   expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Gerbang');
   expect(screen.queryByRole('button', { name: 'Terjemahan siap, tampilkan' })).toBeNull();
+  expect(screen.queryByText(/Terjemahan sudah siap/)).toBeNull();
 });
 
 test('kalau belum ada teks sama sekali, terjemahan langsung tampil', async () => {
@@ -153,9 +162,9 @@ test('posisi dikirim 2 detik setelah berhenti menggulir', async () => {
   render(view(translated));
   await tick(1000);
   tops = (i) => -150 + i * 100;
-  fireEvent.scroll(window);
+  scroll();
   await tick(1500);
-  fireEvent.scroll(window);
+  scroll();
   await tick(1900);
   expect(progressCalls()).toEqual([]);
   await tick(200);
@@ -173,15 +182,84 @@ test('tab yang hanya kembali aktif tidak mengirim posisi', async () => {
   expect(progressCalls()).toEqual([]);
 });
 
+test('gulir tepat setelah halaman tampil tetap tersimpan', async () => {
+  render(view(translated));
+  await tick(50);
+  tops = (i) => -50 + i * 100;
+  scroll();
+  await tick(2100);
+  expect(progressCalls()).toMatchObject([{ body: { paragraph: 1 } }]);
+});
+
+test('halaman yang bergeser sendiri tidak dianggap gerakan pemilik', async () => {
+  render(view({ ...translated, paragraph: 2 }));
+  await tick(4000); // huruf selesai dimuat lama setelah halaman tampil
+  tops = (i) => -50 + i * 100;
+  fireEvent.scroll(window);
+  await tick(5000);
+  expect(progressCalls()).toEqual([]);
+});
+
 test('posisi yang belum terkirim dikirim saat tab ditinggalkan', async () => {
   render(view(translated));
   await tick(1000);
   tops = (i) => -50 + i * 100;
-  fireEvent.scroll(window);
+  scroll();
   await act(async () => visibility('hidden'));
   expect(progressCalls()).toMatchObject([{ body: { paragraph: 1 } }]);
   await tick(5000);
   expect(progressCalls()).toHaveLength(1);
+});
+
+test('pindah bab: posisi bab lama dikirim utuh sebelum bab baru dibuka', async () => {
+  const { rerender } = render(view(translated));
+  await tick(1000);
+  tops = (i) => -50 + i * 100;
+  scroll();
+  // Teks bab baru sudah tampil dari atas saat komponen lama dilepas.
+  tops = (i) => 60 + i * 100;
+  let release = () => {};
+  const answer = globalThis.fetch;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const res = await answer(url, init);
+    if (url === '/api/progress') await new Promise<void>((done) => (release = done));
+    return res;
+  });
+  rerender(view({ ...translated, chapterId: 8, number: 13 }));
+  await tick(0);
+  expect(progressCalls()).toMatchObject([{ body: { chapterId: 7, paragraph: 1 } }]);
+  expect(calls.some((c) => c.url === '/api/chapters/8/open')).toBe(false);
+  release();
+  await tick(0);
+  expect(calls.some((c) => c.url === '/api/chapters/8/open')).toBe(true);
+});
+
+test('halaman yang bergeser saat berpindah tidak mengubah posisi bab lama', async () => {
+  // Peramban menggulir ke atas tepat setelah isi halaman diganti.
+  function Shell({ children, id }: { children: ReactNode; id: number }) {
+    useLayoutEffect(() => void window.dispatchEvent(new Event('scroll')), [id]);
+    return children;
+  }
+  const shell = (page: Partial<ChapterPage>) => <Shell id={page.chapterId ?? 7}>{view({ ...translated, ...page })}</Shell>;
+  const { rerender } = render(shell({}));
+  await tick(1000);
+  tops = (i) => -50 + i * 100;
+  scroll();
+  tops = (i) => 60 + i * 100;
+  rerender(shell({ chapterId: 8, number: 13 }));
+  await tick(5000);
+  expect(progressCalls()).toMatchObject([{ body: { chapterId: 7, paragraph: 1 } }]);
+});
+
+test('bab baru tetap dibuka walau kiriman posisi tersangkut', async () => {
+  const { rerender } = render(view(translated));
+  await tick(1000);
+  scroll();
+  const answer = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url === '/api/progress' ? new Promise(() => {}) : answer(url, init)));
+  rerender(view({ ...translated, chapterId: 8, number: 13 }));
+  await tick(3100);
+  expect(calls.some((c) => c.url === '/api/chapters/8/open')).toBe(true);
 });
 
 test('posisi terakhir dipulihkan', async () => {

@@ -125,7 +125,18 @@ async function* events(res: Response): AsyncGenerator<Chunk> {
 
 /** Pesan dari server, dipendekkan dan tanpa API key. */
 const clean = (cfg: AiConfig, message: unknown): string =>
-  String(message ?? '').replaceAll(cfg.apiKey, '***').replace(/\s+/g, ' ').slice(0, 200);
+  (cfg.apiKey ? String(message ?? '').replaceAll(cfg.apiKey, '***') : String(message ?? '')).replace(/\s+/g, ' ').trim().slice(0, 200);
+
+/** Isi `error.message` kalau jawabannya JSON seperti OpenAI, selain itu teks apa adanya. */
+function errorText(body: string): string {
+  try {
+    const { error } = JSON.parse(body) as { error?: { message?: unknown } | string };
+    const message = typeof error === 'string' ? error : error?.message;
+    return typeof message === 'string' ? message : body;
+  } catch {
+    return body;
+  }
+}
 
 async function httpError(cfg: AiConfig, res: Response, model: string): Promise<Error> {
   const body = await res.text().catch(() => '');
@@ -135,7 +146,7 @@ async function httpError(cfg: AiConfig, res: Response, model: string): Promise<E
     const seconds = Number(res.headers.get('retry-after'));
     return new AiTransientError(`Server AI sedang sibuk (${status}).`, seconds > 0 ? seconds * 1000 : undefined);
   }
-  return new AiModelError(`Server AI menolak model "${model}" (${status}): ${clean(cfg, body)}`, status);
+  return new AiModelError(`Server AI menolak model "${model}" (${status}): ${clean(cfg, errorText(body))}`, status);
 }
 
 function streamError(cfg: AiConfig, error: NonNullable<Chunk['error']>): Error {

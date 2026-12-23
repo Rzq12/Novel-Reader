@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "check": "tsc --noEmit & types=$!; vitest run; tests=$?; wait $types && exit $tests"
+    "check": "tsc --noEmit & types=$!; vitest run; tests=$?; wait $types && exit $tests",
+    "build:worker": "esbuild src/worker/index.ts src/worker/init.ts --bundle --platform=node --target=node24 --format=esm --external:better-sqlite3 --outdir=dist/worker --out-extension:.js=.mjs",
+    "build:e2e": "esbuild tests/e2e/app.ts --bundle --platform=node --target=node24 --format=esm --external:better-sqlite3 --outdir=dist/e2e --out-extension:.js=.mjs"
   },
   "dependencies": {
     "@fontsource-variable/literata": "5.3.1",

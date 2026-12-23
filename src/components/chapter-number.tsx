@@ -9,7 +9,7 @@ export function ChapterNumber({ value, size }: { value: number; size: keyof type
   const digits = String(value).length;
   const scale = SIZES[size][digits <= 2 ? 0 : digits === 3 ? 1 : 2];
   return (
-    <span aria-hidden="true" className={`block font-display font-extrabold leading-[0.8] tabular-nums text-hue ${scale}`}>
+    <span aria-hidden="true" className={`block font-display font-extrabold leading-[0.8] text-hue ${scale}`}>
       {value}
     </span>
   );

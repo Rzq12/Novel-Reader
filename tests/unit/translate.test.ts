@@ -120,3 +120,11 @@ test('jawaban yang terlalu lama dihitung sebagai percobaan gagal', async () => {
   await expect(translateChapter(cfg, ['utama'], input)).rejects.toThrow(AiOutputError);
   expect(ai.requests).toHaveLength(3);
 });
+
+test('pesan galat dari server tampil sebagai kalimat, bukan JSON, dan tanpa API key', async () => {
+  ai = await startFakeAi(() => ({ status: 404 }));
+  const send = (apiKey: string) =>
+    chat({ baseUrl: ai!.baseUrl, apiKey }, { model: 'x', messages: [] }).catch((e: Error) => e.message);
+  expect(await send(KEY)).toBe('Server AI menolak model "x" (404): ditolak Bearer ***');
+  expect(await send('')).toBe('Server AI menolak model "x" (404): ditolak Bearer');
+});
