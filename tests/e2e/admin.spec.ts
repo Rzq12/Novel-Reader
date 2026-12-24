@@ -210,15 +210,34 @@ test('karya ditarik, dihapus, lalu dipulihkan tanpa kehilangan bab', async () =>
   await expect(page.getByRole('link', { name: /Berangkat/ })).toBeVisible();
 });
 
-test('pengguna: dinonaktifkan langsung keluar, pendaftaran bisa ditutup', async ({ browser }) => {
+test('pendaftaran tertutup dari awal, lalu dibuka dan ditutup lagi oleh admin', async ({ browser }) => {
+  const visitor = await fresh(browser);
+  const guest = watch(await visitor.newPage());
+  const signUp = guest.getByRole('link', { name: 'Daftar', exact: true });
+  await guest.goto('/login');
+  await expect(guest.getByRole('button', { name: 'Masuk' })).toBeVisible();
+  await expect(signUp).toHaveCount(0);
+
   await page.goto('/admin/pengguna');
+  await button('Buka pendaftaran').click();
+  await expect(page.getByText('Pendaftaran terbuka.', { exact: false })).toBeVisible();
+  await guest.reload();
+  await signUp.click();
+  await expect(guest.getByRole('button', { name: 'Buat akun' })).toBeVisible();
+
   await button('Tutup pendaftaran').click();
   await expect(page.getByText('Pendaftaran ditutup.', { exact: false })).toBeVisible();
-  const visitor = await fresh(browser);
-  const closed = watch(await visitor.newPage());
-  await closed.goto('/daftar');
-  await expect(closed.getByText('Pendaftaran sedang ditutup.', { exact: false })).toBeVisible();
+  // Formulir yang terlanjur terbuka pun ditolak.
+  await guest.getByLabel('Nama pengguna').fill('terlambat');
+  await guest.getByLabel('Nama tampilan').fill('Terlambat');
+  await guest.getByLabel('Kata sandi').fill('sandi-terlambat');
+  await guest.getByRole('button', { name: 'Buat akun' }).click();
+  await expect(guest.getByText('Pendaftaran sedang ditutup.', { exact: false })).toBeVisible();
   await visitor.close();
+});
+
+test('pengguna yang dinonaktifkan langsung keluar', async () => {
+  await page.goto('/admin/pengguna');
   await button('Nonaktifkan').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Nonaktifkan akun' }).click();
   await expect(page.getByText('Dinonaktifkan', { exact: true })).toBeVisible();

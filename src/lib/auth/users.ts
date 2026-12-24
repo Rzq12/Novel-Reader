@@ -47,7 +47,8 @@ export function checkLogin(db: Db, name: string, password: string): { id: number
 export const passwordHashOf = (db: Db, userId: number): string | null =>
   db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId)).get()?.hash ?? null;
 
-export const registrationOpen = (db: Db): boolean => readSetting(db, REGISTRATION) !== '0';
+/** Tertutup sampai admin membukanya, supaya situs yang baru menyala tidak menerima akun dari siapa pun. */
+export const registrationOpen = (db: Db): boolean => readSetting(db, REGISTRATION) === '1';
 export const setRegistration = (db: Db, open: boolean): void => writeSetting(db, REGISTRATION, open ? '1' : '0');
 
 const displayName = z.string().trim().min(1, 'Nama tampilan tidak boleh kosong.').max(60, 'Maksimal 60 karakter.');

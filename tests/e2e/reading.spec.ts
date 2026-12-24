@@ -84,6 +84,12 @@ test('tanpa izin, pembaca hanya melihat keterangan karya dan tautan ke sumbernya
   const other = await fresh(browser);
   const reader = watch(await other.newPage());
   await reader.goto('/daftar');
+  await expect(reader.getByText('Pendaftaran sedang ditutup.', { exact: false })).toBeVisible();
+  await inspectPage(reader, 'daftar-tutup');
+  await page.goto('/admin/pengguna');
+  await use(button('Buka pendaftaran'));
+  await expect(page.getByText('Pendaftaran terbuka.', { exact: false })).toBeVisible();
+  await reader.reload();
   await inspectPage(reader, 'daftar');
   await reader.getByLabel('Nama pengguna').fill('pembaca');
   await reader.getByLabel('Nama tampilan').fill('Pembaca Baru');
