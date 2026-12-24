@@ -16,7 +16,7 @@ export async function approveVersion(_: Outcome, form: FormData): Promise<Outcom
   const user = await requireAdmin();
   const result = publishTranslation(getDb(), Number(form.get('id')), user.id, new Date());
   refresh();
-  return 'error' in result ? result : { ok: 'Terjemahan diterbitkan.' };
+  return 'error' in result ? result : { ok: 'Versi ini sekarang dipakai.' };
 }
 
 /** Tombol setuju di halaman baca. Hasilnya langsung terlihat dari hilangnya keterangan tinjauan. */

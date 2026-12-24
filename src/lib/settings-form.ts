@@ -23,6 +23,7 @@ const Form = z.object({
   backupModel: model,
   dailyLimit: whole(1, 1000, 'Isi angka 1 sampai 1000.'),
   windowSize: whole(0, 20, 'Isi angka 0 sampai 20.'),
+  autoAll: z.preprocess((v) => v === 'on', z.boolean()),
   style: z.string().trim().min(1, 'Petunjuk gaya tidak boleh kosong.').max(5000, 'Maksimal 5.000 karakter.'),
 });
 

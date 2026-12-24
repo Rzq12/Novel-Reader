@@ -71,7 +71,8 @@ test('daftar bab diambil dari semua halaman tanpa menimpa bab yang ada', async (
 test('novel yang tidak ditemukan diberi keterangan', async () => {
   enqueue(db, { type: 'refresh_novel', targetId: novelId, priority: 0 });
   await worker.processNext('source');
-  expect(db.select().from(novels).get()!.notice).toBe('Halaman tidak ditemukan.');
+  // Waktu periksanya dicatat juga, supaya pemeriksaan harian tidak mengulanginya terus.
+  expect(db.select().from(novels).get()).toMatchObject({ notice: 'Halaman tidak ditemukan.', lastCheckedAt: clock });
   expect(job('refresh_novel').status).toBe('failed');
 });
 
@@ -113,6 +114,16 @@ test('tanpa izin, isi bab tidak diambil dan tidak dikirim ke AI walau pekerjaann
   expect(ai.requests).toEqual([]);
   expect(chapter(1).fetchError).toContain('Izin isi karya ini belum dicatat');
   expect(chapterState(db, id(1))).toBe('terkunci');
+});
+
+test('bacaan pribadi diambil dan diterjemahkan walau izin untuk pembaca tidak ada', async () => {
+  const own = seedNovel(db, 'pribadi', { rights: 'bacaan_pribadi', allowTranslation: false });
+  ids = seedChapters(db, own, [7], false);
+  pages = { [`${NOVEL}/chapter-7`]: CHAPTER_MIXED };
+  openChapter(db, id(7));
+  await worker.processNext('source');
+  await worker.processNext('ai');
+  expect(chapter(7)).toMatchObject({ titleId: 'Judul Terjemahan', translationState: 'tinjau', fetchError: null, translateError: null });
 });
 
 test('terjemahan baru menunggu tinjauan, dan versinya dicatat', async () => {

@@ -110,12 +110,15 @@ test('tanpa izin, pembaca hanya melihat keterangan karya dan tautan ke sumbernya
 });
 
 test('izin dicatat: dasar izin wajib diisi, lalu terjemahan aktif', async () => {
-  await page.goto('/admin/karya/1');
+  await page.goto('/novel/1/bab/1');
+  await expect(page.getByText('Izin karya ini belum diperiksa.', { exact: false })).toBeVisible();
+  await inspect('bab-izin-belum-diperiksa');
+  await use(link('Atur izin karya'));
+  await expect(page).toHaveURL(/\/admin\/karya\/1#izin$/);
   const licensed = page.getByRole('radio', { name: /^Berizin/ });
   if (keyboard) {
     await page.getByRole('radio', { name: /^Belum diperiksa/ }).focus();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
     await expect(licensed).toBeChecked();
   } else await licensed.tap();
   await use(button('Simpan perubahan'));
@@ -149,7 +152,7 @@ test('halaman karya, daftar bab, dan perbarui', async () => {
 });
 
 test('membaca: teks asli dulu, terjemahan muncul setelah diminta, EN di paragraf yang sama', async () => {
-  await use(link('Mulai membaca (Bab 1)'));
+  await use(link('Lanjut membaca (Bab 1)'));
   await expect(page).toHaveURL(/\/novel\/1\/bab\/1$/);
   await expect(paragraph(0)).toContainText('Chapter 1 paragraph 1.', { timeout: 15_000 });
   await inspect('baca-inggris');
@@ -291,6 +294,29 @@ test('membandingkan model dan memilih salah satunya', async () => {
   await expect(page.getByText('Model utama saat ini')).toBeVisible();
   await use(link('Bandingkan lagi'));
   await expect(heading('Bandingkan Model')).toBeVisible();
+});
+
+test('semua bab diambil dan diterjemahkan otomatis tanpa dibuka', async () => {
+  await page.goto('/admin/ai');
+  const all = page.getByRole('checkbox', { name: /^Ambil dan terjemahkan semua bab otomatis/ });
+  await expect(all).not.toBeChecked();
+  if (keyboard) await all.press('Space');
+  else await all.tap();
+  await use(button('Simpan pengaturan'));
+  await expect(page.getByText('Tersimpan.', { exact: true })).toBeVisible();
+  await inspect('pengaturan-ai-otomatis');
+
+  await page.goto('/admin/karya/1');
+  const translated = async () => {
+    await page.reload();
+    return Number((await page.getByText(/^\d+ dari 120 bab sudah diterjemahkan\./).textContent())!.match(/\d+/)![0]);
+  };
+  const before = await translated();
+  await expect.poll(translated, { timeout: 30_000 }).toBeGreaterThanOrEqual(before + 5);
+  await inspect('kelola-karya-otomatis');
+  // Bab 8 belum pernah dibuka dan bukan bab yang disiapkan di depan posisi baca.
+  await page.goto('/novel/1/bab/8');
+  await expect(paragraph(0)).toContainText('Terjemahan paragraf 1');
 });
 
 test('alamat yang salah dijelaskan', async () => {

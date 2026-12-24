@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, max, ne, sql } from 'drizzle-orm';
 import { writeTx, type Db } from './db/client';
 import { chapters, glossaryTerms, novels, translations, users, type Quality, type TranslationState } from './db/schema';
 import { enqueue } from './jobs/queue';
-import { canTranslate, NO_TRANSLATION } from './rights';
+import { canTranslate, NO_TRANSLATION, READER_RIGHTS } from './rights';
 import { plainText } from './text/inline';
 
 type Result = { ok: true } | { error: string };
@@ -204,6 +204,7 @@ export interface Review {
   createdAt: number;
 }
 
+/** Hanya karya yang isinya terbuka bagi pembaca. Terjemahan karya lain tidak akan sampai ke mereka. */
 export const listReviews = (db: Db, { novelId, limit = 100 }: { novelId?: number; limit?: number } = {}): Review[] =>
   db
     .select({
@@ -222,7 +223,7 @@ export const listReviews = (db: Db, { novelId, limit = 100 }: { novelId?: number
     .from(translations)
     .innerJoin(chapters, eq(chapters.id, translations.chapterId))
     .innerJoin(novels, eq(novels.id, chapters.novelId))
-    .where(and(eq(translations.state, 'tinjau'), isNull(novels.deletedAt), novelId ? eq(novels.id, novelId) : undefined))
+    .where(and(eq(translations.state, 'tinjau'), inArray(novels.rights, READER_RIGHTS), isNull(novels.deletedAt), novelId ? eq(novels.id, novelId) : undefined))
     .orderBy(asc(novels.title), asc(chapters.number))
     .limit(limit)
     .all();

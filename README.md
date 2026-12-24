@@ -17,17 +17,26 @@ Akun admin pertama bernama `admin` dengan kata sandi dari `ADMIN_PASSWORD`. Pend
 
 ## Aturan izin
 
-Isi karya (teks, gambar, terjemahan) hanya disimpan dan ditampilkan kalau admin sudah mencatat dasar izinnya di data karya.
+Isi karya (teks, gambar, terjemahan) hanya disimpan kalau status izin di data karya mengizinkannya. Status itu juga menentukan siapa yang bisa membacanya.
 
 - Karya dari HangulPlanet masuk sebagai **metadata dan tautan ke situs asal** saja. Admin meninjaunya sebelum terbit.
-- Setelah izin dicatat, bab bisa diambil atau diunggah. Terjemahan perlu izin tersendiri, yaitu centang **Boleh diterjemahkan**.
+- **Bacaan pribadi** untuk karya yang hanya dibaca admin. Terjemahannya langsung dipakai tanpa tinjauan. Pembaca lain hanya melihat metadata dan tautan ke situs asal. Status ini mengatur akses di situs ini, bukan pengganti izin dari pemegang hak.
+- Untuk membuka isi karya ke pembaca, pilih berizin, milik sendiri, atau domain publik, lalu catat dasar izinnya. Setelah itu bab bisa diambil atau diunggah. Terjemahan perlu izin tersendiri, yaitu centang **Boleh diterjemahkan**.
 - Kalau izin dicabut, isi karya langsung tidak bisa dibuka lagi, termasuk gambarnya.
+
+Semua bab dari karya yang izinnya membolehkan diambil dan diterjemahkan otomatis di latar belakang:
+
+- Mulai dari posisi baca di novel yang terakhir dibaca, lalu bab yang terlewat, lalu novel lain. Bab yang dibuka selalu didahulukan.
+- Terjemahan mengikuti **Batas bab per hari** di **Kelola > AI**. Sepuluh persennya disisakan untuk bab yang dibuka.
+- Daftar bab tiap novel diperiksa sekali sehari, jadi bab baru ikut diambil.
+- Bab yang gagal atau terjemahannya ditolak tidak diulang sendiri. Kalau tiga bab gagal beruntun, novel itu dicoba lagi besok.
+- Bisa dimatikan di **Kelola > AI**.
 
 Pengambilan dari HangulPlanet dibatasi satu permintaan per 5 detik, hanya bab gratis, dan mengikuti `robots.txt`. Kalau situsnya menolak, pengambilan berhenti dan admin diberi tahu.
 
 ## Menambah isi
 
-- **Impor tautan**: **Kelola > Impor**, tempel satu atau beberapa tautan HangulPlanet, tinjau hasilnya, lalu terbitkan.
+- **Impor tautan**: **Kelola > Impor**, tempel satu atau beberapa tautan HangulPlanet, tinjau hasilnya, lalu terbitkan. Centang **Bacaan pribadi** supaya isi babnya langsung diambil.
 - **Naskah sendiri**: **Kelola > Karya > Tambah karya**, lalu unggah `.txt` atau `.md`. Nama berkas memuat nomor bab, misalnya `012 - Judul.txt`.
 - **Komik**: unggah gambar, ZIP, atau CBZ. Halaman diurutkan menurut nama berkas dan bisa disusun ulang.
 - **Terjemahan AI**: isi API key dan model di **Kelola > AI**. Hasilnya menunggu tinjauan di **Kelola > Terjemahan**.

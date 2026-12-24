@@ -15,7 +15,7 @@ import {
 import { chapterState, neighbors, type ChapterState } from './jobs/reading';
 import { getNotices, type Notice } from './notices';
 import { minutesOf } from './novels';
-import { canTranslate, canUseContent } from './rights';
+import { canShowContent, canTranslate, missingPermit, needsReview, READER_RIGHTS } from './rights';
 import type { Hue } from './theme';
 
 export interface ReadingStatus {
@@ -64,6 +64,8 @@ export interface ChapterPage {
   draft: boolean;
   /** Terjemahan yang menunggu tinjauan admin. Selalu null untuk pembaca. */
   review: { id: number; version: number; allowed: boolean } | null;
+  /** Izin yang kurang sehingga bab ini tidak diambil atau diterjemahkan. Selalu null untuk pembaca. */
+  untranslated: string | null;
   status: ReadingStatus;
 }
 
@@ -86,7 +88,7 @@ function statusOf(db: Db, viewer: Viewer, chapter: Chapter, novel: Novel, now: D
   const pages = db.select({ n: count() }).from(chapterPages).where(eq(chapterPages.chapterId, chapter.id)).get()!.n;
   const hasSource = chapter.paragraphsSrc !== null || pages > 0;
   if (!isAdmin(viewer)) {
-    const readable = canUseContent(novel) && hasSource;
+    const readable = canShowContent(novel) && hasSource;
     const state = !readable ? 'terkunci' : chapter.translationState === 'terbit' ? 'diterjemahkan' : 'asli';
     return { state, hasSource: readable, ...EMPTY };
   }
@@ -131,12 +133,13 @@ export function getChapterPage(db: Db, viewer: Viewer, novelId: number, number: 
   const admin = isAdmin(viewer);
   if (!admin && (novel.visibility === 'draf' || chapter.visibility === 'draf')) return null;
 
-  const readable = admin || canUseContent(novel);
+  const readable = admin || canShowContent(novel);
   const translated = readable && (admin || chapter.translationState === 'terbit');
   const visible = and(eq(chapters.novelId, novelId), admin ? undefined : eq(chapters.visibility, 'terbit'));
   const counted = (where: ReturnType<typeof and>) => db.select({ n: count() }).from(chapters).where(where).get()!.n;
   const source = readable ? chapter.paragraphsSrc : null;
   const around = neighbors(db, chapter.id, admin);
+  const status = statusOf(db, viewer, chapter, novel, now);
   const titleAt = (number: number | null) =>
     number === null
       ? null
@@ -173,10 +176,15 @@ export function getChapterPage(db: Db, viewer: Viewer, novelId: number, number: 
     sourceUrl: chapter.url,
     marked: row.marked !== null,
     draft: chapter.visibility === 'draf' || novel.visibility === 'draf',
-    review: admin && chapter.translationState === 'tinjau' ? latestReview(db, chapter.id, canTranslate(novel)) : null,
-    status: statusOf(db, viewer, chapter, novel, now),
+    review: admin && chapter.translationState === 'tinjau' && needsReview(novel) ? latestReview(db, chapter.id, canTranslate(novel)) : null,
+    untranslated: admin ? permitGap(novel, status.state) : null,
+    status,
   };
 }
+
+/** Hanya untuk bab yang memang tertahan: isinya terkunci, atau tampil dalam bahasa asli yang bukan Indonesia. */
+const permitGap = (novel: Novel, state: ChapterState): string | null =>
+  state === 'terkunci' || (state === 'asli' && novel.kind === 'novel' && novel.language !== 'id') ? missingPermit(novel) : null;
 
 const latestReview = (db: Db, chapterId: number, allowed: boolean): ChapterPage['review'] => {
   const row = db
@@ -197,4 +205,4 @@ export const canSeeImage = (db: Db, viewer: Viewer, hash: string): boolean =>
         exists (select 1 from novels n where n.cover_id = i.id and n.visibility = 'terbit' and n.deleted_at is null)
         or exists (select 1 from chapter_pages cp join chapters c on c.id = cp.chapter_id join novels n on n.id = c.novel_id
           where cp.image_id = i.id and c.visibility = 'terbit' and n.visibility = 'terbit' and n.deleted_at is null
-          and n.rights in ('berizin', 'milik_sendiri', 'domain_publik')))`) !== undefined;
+          and n.rights in ${READER_RIGHTS}))`) !== undefined;

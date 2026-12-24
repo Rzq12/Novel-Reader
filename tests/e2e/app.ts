@@ -49,7 +49,7 @@ const source = {
 const db = openDb(path.join(dataDir, 'novel.db'));
 syncAdminPassword(db, PASSWORD);
 if (process.env.SEED === 'keadaan') seedHardStates(db, secret, ai.baseUrl);
-else saveSettings(db, secret, { baseUrl: ai.baseUrl, apiKey: API_KEY, mainModel: 'model-a', windowSize: 1 });
+else saveSettings(db, secret, { baseUrl: ai.baseUrl, apiKey: API_KEY, mainModel: 'model-a', windowSize: 1, autoAll: false });
 if (process.env.SEED === 'galeri') await seedGallery(db, dataDir, new Date());
 
 const web = spawn(process.execPath, ['--import', pathToFileURL(path.resolve('dist/e2e/clock.mjs')).href, server], {

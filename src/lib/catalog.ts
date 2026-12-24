@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { SessionUser } from './auth/users';
 import type { Db } from './db/client';
 import type { Kind, Rights, WorkStatus } from './db/schema';
+import { READER_RIGHTS } from './rights';
 import type { Hue } from './theme';
 
 export type Viewer = Pick<SessionUser, 'id' | 'role'>;
@@ -41,12 +42,12 @@ export const isAdmin = (viewer: Viewer): boolean => viewer.role === 'admin';
 export const visibleWork = (viewer: Viewer): SQL =>
   isAdmin(viewer) ? sql`n.deleted_at is null` : sql`n.deleted_at is null and n.visibility = 'terbit'`;
 export const visibleChapter = (viewer: Viewer): SQL => (isAdmin(viewer) ? sql`1` : sql`c.visibility = 'terbit'`);
-/** Judul terjemahan yang belum ditinjau hanya terlihat oleh admin. */
+/** Judul terjemahan yang belum ditinjau, atau milik karya yang isinya tertutup bagi pembaca, hanya terlihat oleh admin. */
 export const chapterTitle = (viewer: Viewer, alias: 'c' | 'rc' = 'c'): SQL => {
   const t = sql.raw(alias);
   return isAdmin(viewer)
     ? sql`coalesce(${t}.title_id, ${t}.title_src)`
-    : sql`iif(${t}.translation_state = 'terbit', coalesce(${t}.title_id, ${t}.title_src), ${t}.title_src)`;
+    : sql`iif(${t}.translation_state = 'terbit' and (select w.rights from novels w where w.id = ${t}.novel_id) in ${READER_RIGHTS}, coalesce(${t}.title_id, ${t}.title_src), ${t}.title_src)`;
 };
 
 export const READERS = sql`(select count(*) from (

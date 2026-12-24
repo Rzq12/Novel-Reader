@@ -17,7 +17,7 @@ import { chapters, novels } from '@/lib/db/schema';
 import { chapterState } from '@/lib/jobs/reading';
 import { chapterHref } from '@/lib/labels';
 import { fromParagraphs } from '@/lib/manuscript';
-import { canTranslate, canUseContent } from '@/lib/rights';
+import { canTranslate, canUseContent, needsReview } from '@/lib/rights';
 import { listVersions } from '@/lib/translations';
 import { listPages } from '@/lib/works';
 import { translateAgain } from '../../../../terjemahan/actions';
@@ -106,7 +106,7 @@ export default async function EditChapterPage({ params }: { params: Promise<{ id
               )}
             </Card>
           )}
-          {!comic && <Versions chapterId={chapter.id} source={chapter.paragraphsSrc} titleSrc={chapter.titleSrc} versions={versions} allowed={canTranslate(novel)} />}
+          {!comic && <Versions chapterId={chapter.id} source={chapter.paragraphsSrc} titleSrc={chapter.titleSrc} versions={versions} allowed={canTranslate(novel)} reviewed={needsReview(novel)} />}
         </div>
         <aside className="flex flex-col gap-6">
           <Card id="tayang" title="Penayangan">
@@ -140,7 +140,7 @@ export default async function EditChapterPage({ params }: { params: Promise<{ id
                     <Icon name="translate" />
                     {versions.length > 0 ? 'Terjemahkan ulang' : 'Terjemahkan bab'}
                   </button>
-                  <p className="text-body-sm text-muted">Memotong satu bab dari batas harian. Hasilnya menunggu tinjauan.</p>
+                  <p className="text-body-sm text-muted">Memotong satu bab dari batas harian.{needsReview(novel) && ' Hasilnya menunggu tinjauan.'}</p>
                 </ActionForm>
               )}
             </Card>

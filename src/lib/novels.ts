@@ -4,7 +4,7 @@ import type { Db } from './db/client';
 import { contentSources, novels, type TranslationState } from './db/schema';
 import { enqueue } from './jobs/queue';
 import { stateOf, type ChapterState } from './jobs/reading';
-import { canUseContent } from './rights';
+import { canShowContent, needsReview } from './rights';
 
 export const CHAPTERS_PER_PAGE = 100;
 
@@ -74,7 +74,7 @@ export function getNovelPage(db: Db, viewer: Viewer, id: number): NovelPage | nu
     source: source && { name: source.name, url: novel.sourceUrl },
     updatedAt: novel.updatedAt,
     draft: novel.visibility === 'draf',
-    readable: isAdmin(viewer) || canUseContent(novel),
+    readable: isAdmin(viewer) || canShowContent(novel),
   };
 }
 
@@ -159,7 +159,7 @@ export function listChapters(
       readAt: r.openedAt,
       publishedAt: r.publishedAt,
       draft: r.visibility === 'draf',
-      review: r.translationState === 'tinjau',
+      review: r.translationState === 'tinjau' && needsReview(work),
     };
   });
   return { page, pages, chapters };

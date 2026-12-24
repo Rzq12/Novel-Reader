@@ -11,8 +11,10 @@ import {
   novels,
   type ImportDraft,
   type ImportStatus,
+  type Rights,
 } from './db/schema';
 import { enqueue } from './jobs/queue';
+import { READER_RIGHTS } from './rights';
 import { normalizeNovelUrl } from './sources/hangulplanet/url';
 import { leastUsedHue, setGenres, setPeople, setTags } from './works';
 
@@ -150,9 +152,16 @@ export function rejectImport(db: Db, id: number, userId: number, now: Date): Res
 
 /**
  * Menerima hasil impor sebagai karya baru. Hanya metadata dan tautan bab yang masuk. Isi babnya tidak
- * diambil sampai admin mencatat izin di halaman karya.
+ * diambil sampai status izinnya membolehkan, di sini atau nanti di halaman karya.
  */
-export function approveImport(db: Db, id: number, userId: number, publish: boolean, now: Date): Result<{ novelId: number }> {
+export function approveImport(
+  db: Db,
+  id: number,
+  userId: number,
+  publish: boolean,
+  now: Date,
+  rights: Extract<Rights, 'belum_diverifikasi' | 'bacaan_pribadi'> = 'belum_diverifikasi',
+): Result<{ novelId: number }> {
   return writeTx(db, () => {
     const job = getImport(db, id);
     if (job?.status !== 'tinjau' || !job.draft) return { error: 'Impor ini tidak sedang menunggu tinjauan.' };
@@ -173,6 +182,7 @@ export function approveImport(db: Db, id: number, userId: number, publish: boole
         sourceId: job.sourceId,
         externalId: job.externalId,
         sourceUrl: job.url,
+        rights,
         visibility: publish ? 'terbit' : 'draf',
         publishedAt: publish ? at : null,
         lastCheckedAt: at,
@@ -335,7 +345,7 @@ export function adminCounts(db: Db) {
     unverified: n(sql`select count(*) n from novels where rights = 'belum_diverifikasi' and deleted_at is null`),
     imports: n(sql`select count(*) n from import_jobs where status = 'tinjau'`),
     failedImports: n(sql`select count(*) n from import_jobs where status = 'gagal'`),
-    reviews: n(sql`select count(*) n from translations t join chapters c on c.id = t.chapter_id join novels n on n.id = c.novel_id where t.state = 'tinjau' and n.deleted_at is null`),
+    reviews: n(sql`select count(*) n from translations t join chapters c on c.id = t.chapter_id join novels n on n.id = c.novel_id where t.state = 'tinjau' and n.rights in ${READER_RIGHTS} and n.deleted_at is null`),
     users: n(sql`select count(*) n from users where disabled_at is null`),
     queued: n(sql`select count(*) n from jobs where status in ('queued', 'running')`),
   };

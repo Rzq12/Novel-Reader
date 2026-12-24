@@ -56,6 +56,15 @@ export function AiForm({ settings }: { settings: Settings }) {
         <Field name="windowSize" label="Bab yang disiapkan di depan" error={errors.windowSize} help="Jumlah bab setelah bab yang sedang dibaca.">
           <input {...field('windowSize', 'ada')} type="number" inputMode="numeric" min={0} max={20} defaultValue={settings.windowSize} />
         </Field>
+        <label className="tap flex cursor-pointer items-start gap-3">
+          <input type="checkbox" name="autoAll" defaultChecked={settings.autoAll} />
+          <span className="text-body">
+            <strong className="font-semibold">Ambil dan terjemahkan semua bab otomatis.</strong>{' '}
+            <span className="text-muted">
+              Berlaku untuk karya yang izinnya membolehkan. Bab yang sedang dibuka tetap didahulukan, dan 10% batas harian disisakan untuknya.
+            </span>
+          </span>
+        </label>
       </Group>
 
       <Group title="Gaya terjemahan">

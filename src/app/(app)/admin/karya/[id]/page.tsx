@@ -9,8 +9,9 @@ import { PageHeader, Panel } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 import { requireAdmin } from '@/lib/auth/guard';
 import { getDb } from '@/lib/db/client';
-import { KIND, workHref } from '@/lib/labels';
+import { count, KIND, workHref } from '@/lib/labels';
 import { RIGHTS } from '@/lib/rights';
+import { getSettings } from '@/lib/settings';
 import { getEditableWork, listTerms } from '@/lib/works';
 import { approveClean, changeFeatured, changeVisibility, removeWork, restoreWork, translateAll } from '../actions';
 import { WorkForm } from '../work-form';
@@ -77,8 +78,15 @@ export default async function EditWorkPage({ params }: { params: Promise<{ id: s
           </Card>
           {kind === 'novel' && (
             <Card id="terjemahan" title="Terjemahan">
-              {work.allowTranslation === 'on' ? (
+              {work.translatable ? (
                 <>
+                  <p className="text-body tabular-nums">
+                    {count(work.translated)} dari {count(work.chapters)} bab sudah diterjemahkan.
+                    {work.translated + work.failed < work.chapters && getSettings(db).autoAll && (
+                      <span className="text-muted"> Sisanya dikerjakan otomatis sesuai batas harian.</span>
+                    )}
+                    {work.failed > 0 && <span className="text-danger"> {count(work.failed)} bab gagal dan perlu diulang dari halaman babnya.</span>}
+                  </p>
                   <ActionForm action={translateAll} className="flex flex-col gap-2">
                     <input type="hidden" name="id" value={work.id} />
                     <button type="submit" className="btn-alt">
@@ -86,19 +94,25 @@ export default async function EditWorkPage({ params }: { params: Promise<{ id: s
                       Terjemahkan semua bab
                     </button>
                   </ActionForm>
-                  <ActionForm action={approveClean} className="flex flex-col gap-2">
-                    <input type="hidden" name="id" value={work.id} />
-                    <button type="submit" className="btn-alt">
-                      <Icon name="check" />
-                      Terbitkan yang tanpa peringatan
-                    </button>
-                  </ActionForm>
-                  <Link href={`/admin/terjemahan?karya=${work.id}`} className="link">
-                    Tinjau satu per satu
-                  </Link>
+                  {work.reviewed && (
+                    <>
+                      <ActionForm action={approveClean} className="flex flex-col gap-2">
+                        <input type="hidden" name="id" value={work.id} />
+                        <button type="submit" className="btn-alt">
+                          <Icon name="check" />
+                          Terbitkan yang tanpa peringatan
+                        </button>
+                      </ActionForm>
+                      <Link href={`/admin/terjemahan?karya=${work.id}`} className="link">
+                        Tinjau satu per satu
+                      </Link>
+                    </>
+                  )}
                 </>
               ) : (
-                <p className="text-body text-muted">Terjemahan aktif setelah izinnya dicatat dan disimpan.</p>
+                <p className="text-body text-muted">
+                  {work.language === 'id' ? 'Naskah karya ini sudah berbahasa Indonesia.' : 'Terjemahan aktif setelah izinnya dicatat dan disimpan.'}
+                </p>
               )}
               <Link href={`/admin/karya/${work.id}/istilah`} className="link">
                 Daftar istilah

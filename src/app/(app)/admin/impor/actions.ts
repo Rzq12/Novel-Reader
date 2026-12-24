@@ -18,7 +18,8 @@ export async function submitLinks(_: Submitted[] | null, form: FormData): Promis
 
 export async function acceptImport(_: Outcome, form: FormData): Promise<Outcome> {
   const user = await requireAdmin();
-  const result = approveImport(getDb(), Number(form.get('id')), user.id, form.get('publish') === '1', new Date());
+  const rights = form.get('private') === 'on' ? 'bacaan_pribadi' : 'belum_diverifikasi';
+  const result = approveImport(getDb(), Number(form.get('id')), user.id, form.get('publish') === '1', new Date(), rights);
   if ('error' in result) return result;
   refresh();
   redirect(`/admin/karya/${result.novelId}`);

@@ -21,7 +21,7 @@ import {
 } from './db/schema';
 import { LANGUAGES } from './labels';
 import { MAX_CHAPTER_CHARS, toParagraphs } from './manuscript';
-import { canUseContent, NO_CONTENT, RIGHTS } from './rights';
+import { canTranslate, canUseContent, needsReview, NO_CONTENT, RIGHTS } from './rights';
 import { slugify, splitNames } from './slug';
 import { HUE_NAMES, type Hue } from './theme';
 
@@ -62,7 +62,7 @@ export const WorkForm = z
     allowTranslation: z.preprocess((v) => v === 'on' || v === 'true' || v === true, z.boolean()),
     cover: z.string().regex(/^([0-9a-f]{64})?$/, 'Gambar sampul tidak dikenal.'),
   })
-  .refine((v) => !RIGHTS[v.rights].content || v.rightsNote !== '', {
+  .refine((v) => !RIGHTS[v.rights].readers || v.rightsNote !== '', {
     path: ['rightsNote'],
     message: 'Tulis dasar izinnya, misalnya nama pemegang hak dan tanggal persetujuan.',
   })
@@ -224,13 +224,21 @@ export function listAdminWorks(db: Db, { q = '', filter = 'semua', page = 1 }: {
     .limit(ADMIN_PER_PAGE)
     .offset((Math.max(1, page) - 1) * ADMIN_PER_PAGE)
     .all()
-    .map((row) => ({ ...row, featured: row.featured === 1, deleted: row.deleted === 1 }));
+    .map((row) => ({ ...row, waiting: needsReview(row) ? row.waiting : 0, featured: row.featured === 1, deleted: row.deleted === 1 }));
   return { items, total, pages: Math.max(1, Math.ceil(total / ADMIN_PER_PAGE)) };
 }
 
 export type EditableWork = Record<keyof WorkInput, string> & {
   id: number;
   allowed: boolean;
+  /** Terjemahan AI bisa dijalankan. */
+  translatable: boolean;
+  chapters: number;
+  translated: number;
+  /** Gagal diambil atau diterjemahkan. Tidak diulang sendiri. */
+  failed: number;
+  /** Terjemahannya ditinjau dulu sebelum tampil ke pembaca. */
+  reviewed: boolean;
   visibility: Visibility;
   featured: boolean;
   deleted: boolean;
@@ -297,6 +305,12 @@ export function getEditableWork(db: Db, id: number): EditableWork | null {
     allowTranslation: novel.allowTranslation ? 'on' : '',
     cover: row.cover ?? '',
     allowed: canUseContent(novel),
+    translatable: canTranslate(novel),
+    ...db.get<{ chapters: number; translated: number; failed: number }>(
+      sql`select count(*) chapters, count(paragraphs_id) translated,
+        count(iif(paragraphs_id is null, coalesce(fetch_error, translate_error), null)) failed from chapters where novel_id = ${id}`,
+    ),
+    reviewed: needsReview(novel),
     visibility: novel.visibility,
     featured: novel.featuredAt !== null,
     deleted: novel.deletedAt !== null,

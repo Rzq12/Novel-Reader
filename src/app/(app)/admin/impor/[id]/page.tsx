@@ -105,6 +105,13 @@ export default async function ImportPage({ params }: { params: Promise<{ id: str
                 <p className="text-body text-muted">Periksa datanya. Setelah disetujui, karya masih bisa disunting.</p>
                 <ActionForm action={acceptImport} className="flex flex-col gap-2">
                   {id}
+                  <label className="tap flex cursor-pointer items-start gap-3">
+                    <input type="checkbox" name="private" />
+                    <span className="text-body">
+                      <strong className="font-semibold">Bacaan pribadi.</strong>{' '}
+                      <span className="text-muted">Isi babnya diambil dan diterjemahkan, dan hanya admin yang bisa membacanya.</span>
+                    </span>
+                  </label>
                   <button type="submit" name="publish" value="1" className="btn">
                     Setujui dan terbitkan
                   </button>

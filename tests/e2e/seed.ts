@@ -9,7 +9,7 @@ export const LONG_TITLE = 'Penyihir Akademi yang Menemukan Buku Tua dan Menolak 
 
 /** Pustaka dengan keadaan yang sulit: judul panjang, nomor empat digit, situs menolak, dan API key kosong. */
 export function seedHardStates(db: Db, secret: string, baseUrl: string): void {
-  saveSettings(db, secret, { baseUrl, mainModel: 'model-a', windowSize: 0 });
+  saveSettings(db, secret, { baseUrl, mainModel: 'model-a', windowSize: 0, autoAll: false });
   const text = Array.from({ length: 12 }, (_, i) => `Seeded paragraph ${i + 1}. The old gate stayed shut all night long.`);
   const sourceId = db.select({ id: contentSources.id }).from(contentSources).where(eq(contentSources.slug, 'hangulplanet')).get()!.id;
   const novel = (slug: string, title: string, hue: 'bata' | 'nila' | 'tembaga', total: number, read: number, notice: string | null) => {

@@ -3,7 +3,7 @@ import { chapterTitle, isAdmin, visibleChapter, visibleWork, type Viewer } from 
 import type { Db } from './db/client';
 import { chapterBookmarks, chapters, novelBookmarks, novels, readingHistory, readingProgress, type Kind, type Rights } from './db/schema';
 import { minutesOf } from './novels';
-import { canUseContent } from './rights';
+import { canShowContent } from './rights';
 import { plainText } from './text/inline';
 import type { Hue } from './theme';
 import { wibDate } from './time';
@@ -91,7 +91,7 @@ export function listChapterMarks(db: Db, viewer: Viewer): ChapterMark[] {
       order by b.created_at desc limit 200`)
     .map(({ rights, source, translated: text, ...row }) => {
       const raw = text ?? source;
-      const readable = isAdmin(viewer) || canUseContent({ rights });
+      const readable = isAdmin(viewer) || canShowContent({ rights });
       return { ...row, quote: raw && readable ? quoteFrom(JSON.parse(raw) as string[], row.paragraph) : null };
     });
 }
@@ -117,7 +117,7 @@ export function lastPlace(db: Db, viewer: Viewer, novelId: number): Place {
     .innerJoin(novels, eq(novels.id, readingProgress.novelId))
     .where(and(eq(readingProgress.userId, viewer.id), eq(readingProgress.novelId, novelId)))
     .get();
-  if (!row?.source || !(isAdmin(viewer) || canUseContent(row))) return { quote: null, minutesLeft: null };
+  if (!row?.source || !(isAdmin(viewer) || canShowContent(row))) return { quote: null, minutesLeft: null };
   const text = (isAdmin(viewer) || row.state === 'terbit' ? row.translation : null) ?? row.source;
   const left = text.slice(row.paragraph).reduce((sum, p) => sum + p.length, 0);
   return { quote: quoteFrom(text, row.paragraph), minutesLeft: minutesOf(left) };

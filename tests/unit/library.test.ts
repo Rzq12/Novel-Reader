@@ -70,16 +70,16 @@ test('arsip berisi catatan sendiri tanpa isi karya', () => {
   expect(JSON.stringify(archive)).not.toContain('Gerbang');
 });
 
-test.each(Object.entries(RIGHTS))('izin %s menentukan apakah isi dan gambar terlihat oleh pembaca', (rights, { content }) => {
+test.each(Object.entries(RIGHTS))('izin %s menentukan apakah isi dan gambar terlihat oleh pembaca', (rights, { readers }) => {
   db.update(novels).set({ rights: rights as Rights }).where(eq(novels.id, novel)).run();
   const hash = 'a'.repeat(64);
   db.insert(images).values({ hash, width: 1, height: 1, bytes: 1, createdAt: 1 }).run();
   db.$client.prepare('insert into chapter_pages (chapter_id, position, image_id) values (?, 0, 1)').run(ids.get(1)!);
   const page = getChapterPage(db, reader, novel, 1, T0)!;
-  expect(page.source !== null).toBe(content);
-  expect(page.pages).toHaveLength(content ? 1 : 0);
-  expect(page.status.state).toBe(content ? 'asli' : 'terkunci');
-  expect(canSeeImage(db, reader, hash)).toBe(content);
+  expect(page.source !== null).toBe(readers);
+  expect(page.pages).toHaveLength(readers ? 1 : 0);
+  expect(page.status.state).toBe(readers ? 'asli' : 'terkunci');
+  expect(canSeeImage(db, reader, hash)).toBe(readers);
   expect(canSeeImage(db, OWNER, hash)).toBe(true);
   expect(getChapterPage(db, OWNER, novel, 1, T0)!.source).not.toBeNull();
 });

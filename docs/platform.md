@@ -73,15 +73,25 @@ Pemeriksaan HangulPlanet pada 2026-12-23: tidak ditemukan API publik, lisensi te
 
 1. Impor hanya menyimpan metadata (judul, penulis, sinopsis, genre, daftar bab) dan tautan ke situs asal.
 2. Sampul dari sumber tidak disalin.
-3. Teks bab baru diambil setelah admin mencatat dasar izin. Terjemahan perlu izin tersendiri.
+3. Teks bab baru diambil setelah admin menetapkan status izinnya. Untuk karya yang dibuka ke pembaca, terjemahan perlu izin tersendiri.
 4. Permintaan memakai nama bot yang jujur, satu per satu, berjeda minimal 5 detik, dan patuh pada `robots.txt`. Kalau ditolak, pengambilan berhenti. Tidak ada upaya melewati perlindungan.
 5. Setiap gambar menyimpan asal berkas, pengunggah, dan lisensinya.
 
-Pilihan izin di data karya: belum diperiksa, tautan saja, berizin (termasuk lisensi terbuka), milik sendiri, atau domain publik. Tiga yang terakhir membuka penyimpanan isi dan wajib disertai catatan dasar izinnya.
+Pilihan izin di data karya:
+
+| Status | Isi disimpan dan diterjemahkan | Dibaca pembaca lain | Catatan dasar izin |
+| --- | --- | --- | --- |
+| Belum diperiksa, tautan saja | tidak | tidak | tidak perlu |
+| Bacaan pribadi | ya | tidak | tidak wajib |
+| Berizin, milik sendiri, domain publik | ya, terjemahan perlu dicentang | ya | wajib |
+
+Terjemahan bacaan pribadi langsung dipakai tanpa tinjauan, karena hanya admin yang membacanya. Kalau statusnya nanti diubah supaya terbuka bagi pembaca, terjemahan yang belum disetujui tetap harus ditinjau dulu. Bacaan pribadi hanya mengatur akses di situs ini. HangulPlanet sendiri belum memberi izin tertulis.
 
 ## 5. Alur terjemahan
 
 Teks asli → pembersihan → terjemahan per potongan → pemeriksaan → tinjauan manusia → terbit.
+
+Saat antrean kosong, worker menambah satu pekerjaan berikutnya sendiri (`src/lib/jobs/backlog.ts`) sampai semua bab yang diizinkan selesai. Urutannya mengikuti posisi baca, dan hanya satu yang ditambahkan tiap kali supaya bab yang dibuka tidak tertahan.
 
 Pemeriksaan menolak hasil yang paragrafnya kurang, berlebih, atau berulang, yang terlalu ringkas, dan yang masih berbahasa asal. Hasil yang tidak lengkap tidak bisa disetujui. Pembaca hanya melihat versi yang sudah terbit. Kalau belum ada, yang tampil teks aslinya.
 

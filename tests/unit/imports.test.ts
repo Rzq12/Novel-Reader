@@ -14,6 +14,7 @@ import {
   stepUpload,
   submitImports,
 } from '@/lib/imports';
+import { queueBacklog } from '@/lib/jobs/backlog';
 import { SourceNotFoundError } from '@/lib/sources/hangulplanet/client';
 import { setDeleted } from '@/lib/works';
 import { createWorker } from '@/worker/worker';
@@ -87,6 +88,16 @@ test('impor berhenti di tahap tinjauan, lalu disetujui sebagai metadata dan taut
   expect(listLogs(db, id).map((l) => l.level)).toEqual(['info', 'info', 'info', 'info']);
   expect(submit(URL_A)[0]).toMatchObject({ outcome: 'duplikat', novelId: result.novelId });
   expect(approveImport(db, id, OWNER.id, true, T0)).toHaveProperty('error');
+});
+
+test('impor yang disetujui sebagai bacaan pribadi langsung diambil otomatis', async () => {
+  pages = { [URL_A]: page([1, 2]) };
+  const id = submit(URL_A)[0]!.importId!;
+  await worker.processNext('source');
+  expect(queueBacklog(db, 'source', T0)).toBe(false);
+  approveImport(db, id, OWNER.id, true, T0, 'bacaan_pribadi');
+  expect(db.select().from(novels).get()).toMatchObject({ rights: 'bacaan_pribadi' });
+  expect(queueBacklog(db, 'source', T0)).toBe(true);
 });
 
 test('impor yang gagal dicatat dan bisa diulang', async () => {

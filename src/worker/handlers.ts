@@ -101,7 +101,7 @@ export function createHandlers(deps: WorkerDeps): Record<JobType, Handler> {
         });
       },
       failed: (job, message) =>
-        void db.update(novels).set({ notice: message }).where(eq(novels.id, job.targetId)).run(),
+        void db.update(novels).set({ notice: message, lastCheckedAt: now().getTime() }).where(eq(novels.id, job.targetId)).run(),
     },
 
     fetch_chapter: {

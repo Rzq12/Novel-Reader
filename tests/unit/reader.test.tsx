@@ -43,6 +43,7 @@ const base: ChapterPage = {
   marked: false,
   draft: false,
   review: null,
+  untranslated: null,
   status: WAITING,
 };
 const translated: Partial<ChapterPage> = { titleId: 'Gerbang', translation: ['Satu.', 'Dua.', 'Tiga.'], status: DONE };
@@ -189,6 +190,23 @@ test('gagal: alasan dan tombol coba lagi', async () => {
   await tick(0);
   expect(calls.at(-1)).toMatchObject({ url: '/api/chapters/7/retry', method: 'POST' });
   expect(screen.getByText('Sedang diterjemahkan. Sementara ini teks Inggrisnya.')).toBeDefined();
+});
+
+test('bab yang terkunci memberi admin alasan dan jalan ke pengaturan izin, pembaca hanya tautan sumbernya', () => {
+  const locked: Partial<ChapterPage> = { source: null, sourceUrl: 'https://hangulplanet.com/novel/contoh/chapter-12', status: { ...WAITING, state: 'terkunci', hasSource: false } };
+  const { rerender } = render(view({ ...locked, untranslated: 'Izin karya ini belum diperiksa.' }));
+  expect(screen.getByText(/Izin karya ini belum diperiksa\./)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Atur izin karya' }).getAttribute('href')).toBe('/admin/karya/3#izin');
+  rerender(view(locked));
+  expect(screen.getByText(/^Teksnya belum punya izin untuk ditampilkan di sini\./)).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Atur izin karya' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Baca di situs aslinya' })).toBeTruthy();
+});
+
+test('bab yang tampil dalam bahasa asli karena izinnya kurang menjelaskan sebabnya', () => {
+  render(view({ untranslated: 'Izin karya ini belum diperiksa.', status: { ...WAITING, state: 'asli' } }));
+  expect(screen.getByText('Bab ini belum diterjemahkan. Izin karya ini belum diperiksa.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Atur izin karya' }).getAttribute('href')).toBe('/admin/karya/3#izin');
 });
 
 test('tombol EN mengganti bahasa di paragraf yang sama', async () => {

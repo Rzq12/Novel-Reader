@@ -25,9 +25,11 @@ test('nilai yang sah dirapikan, dan API key kosong tidak mengganti yang lama', (
       backupModel: null,
       dailyLimit: 100,
       windowSize: 5,
+      autoAll: false,
       style: 'Gaya',
     },
   });
+  expect(parse({ autoAll: 'on' })).toMatchObject({ patch: { autoAll: true } });
   expect(parse({ apiKey: ' kunci ' })).toMatchObject({ patch: { apiKey: 'kunci' } });
 });
 

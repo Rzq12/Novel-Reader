@@ -46,7 +46,7 @@ export function WorkForm({ work, genres, people }: { work?: EditableWork; genres
         {label}
       </option>
     ));
-  const content = RIGHTS[rights].content;
+  const { content, readers } = RIGHTS[rights];
 
   return (
     <form ref={form} onSubmit={submit} noValidate aria-label="Data karya" className="flex min-w-0 flex-col gap-6">
@@ -107,7 +107,7 @@ export function WorkForm({ work, genres, people }: { work?: EditableWork; genres
 
       <Card id="izin" title="Sumber dan Izin">
         <p className="text-body text-muted">
-          Isi bab, gambar, dan terjemahan hanya bisa disimpan dan ditampilkan ke pembaca kalau izinnya dicatat di sini. Bisa dibuka orang banyak
+          Status izin menentukan apakah isi bab, gambar, dan terjemahan boleh disimpan, dan siapa yang bisa membacanya. Bisa dibuka orang banyak
           tidak berarti boleh disalin.
         </p>
         {field('sourceUrl', 'Tautan sumber resmi', (p) => <input {...p} type="url" inputMode="url" maxLength={500} />, 'Ditampilkan sebagai tautan menuju sumber asli.')}
@@ -136,20 +136,23 @@ export function WorkForm({ work, genres, people }: { work?: EditableWork; genres
           'Nama pemegang hak, tanggal persetujuan, dan batasannya. Hanya terlihat oleh admin.',
         )}
         {field('license', 'Lisensi yang ditampilkan', (p) => <input {...p} maxLength={300} />, 'Misalnya CC BY 4.0 atau “Diterbitkan atas izin penulis”.')}
-        <label className="tap flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            name="allowTranslation"
-            defaultChecked={start.allowTranslation === 'on'}
-            disabled={!content}
-            aria-invalid={errors.allowTranslation ? true : undefined}
-          />
-          <span className="text-body">
-            <strong className="font-semibold">Boleh diterjemahkan ke Bahasa Indonesia.</strong>{' '}
-            <span className="text-muted">Centang hanya kalau izinnya juga mencakup terjemahan.</span>
-            {errors.allowTranslation && <span className="block font-semibold text-danger">{errors.allowTranslation}</span>}
-          </span>
-        </label>
+        {/* Bacaan pribadi sudah mencakup terjemahan, jadi tidak ada yang perlu dicentang. */}
+        {(readers || !content) && (
+          <label className="tap flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              name="allowTranslation"
+              defaultChecked={start.allowTranslation === 'on'}
+              disabled={!content}
+              aria-invalid={errors.allowTranslation ? true : undefined}
+            />
+            <span className="text-body">
+              <strong className="font-semibold">Boleh diterjemahkan ke Bahasa Indonesia.</strong>{' '}
+              <span className="text-muted">Centang hanya kalau izinnya juga mencakup terjemahan.</span>
+              {errors.allowTranslation && <span className="block font-semibold text-danger">{errors.allowTranslation}</span>}
+            </span>
+          </label>
+        )}
       </Card>
 
       <div className="flex flex-wrap items-center gap-4">

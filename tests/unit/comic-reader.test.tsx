@@ -15,7 +15,7 @@ let see: (index: number, visible: boolean) => void;
 const page: ChapterPage = {
   chapterId: 7, novelId: 3, kind: 'komik', novelTitle: 'Komik Contoh', hue: 'laut', number: 2, titleSrc: 'Hujan', titleId: null, language: 'id',
   source: null, translation: null, pages: Array.from({ length: 5 }, (_, i) => ({ hash: `h${i + 1}`, width: 800, height: 1200 })), paragraph: 0,
-  prev: 1, next: 3, prevTitle: null, nextTitle: null, position: 2, total: 3, minutes: 0, sourceUrl: null, marked: false, draft: false, review: null,
+  prev: 1, next: 3, prevTitle: null, nextTitle: null, position: 2, total: 3, minutes: 0, sourceUrl: null, marked: false, draft: false, review: null, untranslated: null,
   status: { state: 'asli', hasSource: true, deferredUntil: null, error: null, notice: null },
 };
 const open = (prefs: Partial<Prefs> = {}, patch: Partial<ChapterPage> = {}) =>

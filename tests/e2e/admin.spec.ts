@@ -195,6 +195,46 @@ test('terjemahan: versi AI ditolak, suntingan manusia disetujui, pembaca melihat
   await expect(reader.locator('[data-p="0"]')).toContainText('Paragraf hasil suntingan nomor 1.');
 });
 
+test('bacaan pribadi: admin membaca terjemahannya tanpa tinjauan, pembaca lain tidak melihat isinya', async () => {
+  const rights = async (name: RegExp) => {
+    await page.getByRole('radio', { name }).check();
+    await button('Simpan perubahan').click();
+    await expect(page.getByText('Tersimpan.', { exact: true })).toBeVisible();
+  };
+  const first = page.locator('[data-p="0"]');
+  await page.goto('/admin/karya/3');
+  await rights(/^Belum diperiksa/);
+  await page.goto('/novel/3/bab/19');
+  await expect(page.getByText('Bab ini belum diterjemahkan. Izin karya ini belum diperiksa.')).toBeVisible();
+  await expect(first).toContainText('By the time Mara');
+  await inspectPage(page, 'baca-izin-belum-diperiksa');
+
+  await link('Atur izin karya').click();
+  await expect(page).toHaveURL(/\/admin\/karya\/3#izin$/);
+  await rights(/^Bacaan pribadi/);
+  await expect(page.getByRole('checkbox', { name: /Boleh diterjemahkan/ })).toHaveCount(0);
+  await expect(button('Terjemahkan semua bab')).toBeVisible();
+  await expect(button('Terbitkan yang tanpa peringatan')).toHaveCount(0);
+  await inspectPage(page, 'kelola-bacaan-pribadi');
+
+  await page.goto('/novel/3/bab/19');
+  await expect(button('Terjemahan siap, tampilkan')).toBeVisible({ timeout: 25_000 });
+  await button('Terjemahan siap, tampilkan').click();
+  await expect(first).toContainText('Terjemahan paragraf 1');
+  await expect(page.getByText('menunggu tinjauan', { exact: false })).toHaveCount(0);
+  await inspectPage(page, 'baca-pribadi');
+  await page.goto('/admin/terjemahan');
+  await expect(page.getByText('Letters from the Observatory')).toHaveCount(0);
+
+  await reader.goto('/novel/3/bab/19');
+  await expect(reader.getByRole('heading', { name: 'Isi bab tidak tersedia di sini' })).toBeVisible();
+  await expect(reader.getByRole('heading', { level: 1, name: /Letter from the North Dome/ })).toBeVisible();
+  await expect(reader.locator('[data-p]')).toHaveCount(0);
+  await expect(reader.getByRole('link', { name: 'Atur izin karya' })).toHaveCount(0);
+  expect(await reader.content()).not.toContain('Terjemahan paragraf');
+  await inspectPage(reader, 'bab-pribadi-pembaca');
+});
+
 test('karya ditarik, dihapus, lalu dipulihkan tanpa kehilangan bab', async () => {
   await page.goto('/admin/karya/8');
   await button('Tarik dari katalog').click();

@@ -18,6 +18,8 @@ export interface Settings {
   backupModel: string | null;
   dailyLimit: number;
   windowSize: number;
+  /** Semua bab diambil dan diterjemahkan saat antrean kosong, tanpa menunggu dibuka. */
+  autoAll: boolean;
   style: string;
 }
 
@@ -29,6 +31,7 @@ const DEFAULTS: Omit<Settings, 'hasApiKey'> = {
   backupModel: null,
   dailyLimit: 100,
   windowSize: 5,
+  autoAll: true,
   style: DEFAULT_STYLE,
 };
 

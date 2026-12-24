@@ -13,10 +13,20 @@ import { Badge, Card } from './bits';
 const STATE = { tinjau: 'Perlu ditinjau', terbit: 'Terbit', ditolak: 'Ditolak', arsip: 'Arsip' } as const;
 
 /** Semua versi terjemahan satu bab, dengan teks asli di sampingnya untuk diperiksa manusia. */
-export function Versions(props: { chapterId: number; titleSrc: string; source: string[] | null; versions: VersionInfo[]; allowed: boolean }) {
-  const { chapterId, titleSrc, source, versions, allowed } = props;
+export function Versions(props: {
+  chapterId: number;
+  titleSrc: string;
+  source: string[] | null;
+  versions: VersionInfo[];
+  allowed: boolean;
+  /** false untuk bacaan pribadi: versi terbaru langsung dipakai, tanpa langkah penerbitan. */
+  reviewed: boolean;
+}) {
+  const { chapterId, titleSrc, source, versions, allowed, reviewed } = props;
   if (!allowed && versions.length === 0) return null;
   const latest = versions.find((v) => v.state !== 'ditolak');
+  const used = versions.find((v) => v.state === 'terbit') ?? versions.find((v) => v.state === 'tinjau');
+  const label = (v: VersionInfo) => (reviewed || v.state === 'ditolak' ? STATE[v.state] : v === used ? 'Dipakai' : 'Arsip');
   return (
     <Card id="versi" title="Terjemahan">
       {!allowed && <p className="text-body text-muted">Izin menerjemahkan belum dicatat, jadi versi di bawah ini tidak bisa diterbitkan.</p>}
@@ -26,7 +36,7 @@ export function Versions(props: { chapterId: number; titleSrc: string; source: s
           <li key={v.id} className="flex flex-col gap-4 py-4 first:pt-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-title">Versi {v.version}</h3>
-              <Badge tone={v.state === 'terbit' ? 'baik' : v.state === 'ditolak' ? 'awas' : 'biasa'}>{STATE[v.state]}</Badge>
+              <Badge tone={v.state === 'ditolak' ? 'awas' : v.state === 'terbit' || (!reviewed && v === used) ? 'baik' : 'biasa'}>{label(v)}</Badge>
               <span className="text-body-sm text-muted">
                 {v.provider === 'manual' ? 'Suntingan manusia' : [v.provider, v.model].filter(Boolean).join(' · ')} · {clock(v.createdAt)}
               </span>
@@ -49,11 +59,11 @@ export function Versions(props: { chapterId: number; titleSrc: string; source: s
             </div>
             {allowed && v.state !== 'ditolak' && (
               <div className="flex flex-wrap items-start gap-4">
-                {v.state !== 'terbit' && (
+                {(reviewed ? v.state !== 'terbit' : v !== used) && (
                   <ActionForm action={approveVersion}>
                     <input type="hidden" name="id" value={v.id} />
                     <button type="submit" className="btn">
-                      {v.state === 'arsip' ? 'Pakai versi ini lagi' : 'Setujui dan terbitkan'}
+                      {v.state === 'arsip' ? 'Pakai versi ini lagi' : reviewed ? 'Setujui dan terbitkan' : 'Pakai versi ini'}
                     </button>
                   </ActionForm>
                 )}

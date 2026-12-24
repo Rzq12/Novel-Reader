@@ -75,8 +75,8 @@ export const images = sqliteTable('images', {
 export type Kind = 'novel' | 'komik';
 export type WorkStatus = 'berjalan' | 'tamat' | 'hiatus' | 'dihentikan';
 export type Visibility = 'draf' | 'terbit';
-/** Dasar penggunaan isi karya. Hanya tiga yang terakhir yang membolehkan isi disimpan dan ditampilkan. */
-export type Rights = 'belum_diverifikasi' | 'tautan_saja' | 'berizin' | 'milik_sendiri' | 'domain_publik';
+/** Dasar penggunaan isi karya. Arti tiap status ada di `RIGHTS`. */
+export type Rights = 'belum_diverifikasi' | 'tautan_saja' | 'bacaan_pribadi' | 'berizin' | 'milik_sendiri' | 'domain_publik';
 
 /** Novel dan komik. Keduanya berbagi metadata, bab, penanda, dan riwayat, jadi dibedakan lewat `kind`. */
 export const novels = sqliteTable(

@@ -21,7 +21,8 @@ export function ChapterStatus({ page, status, offline, unseen, onRetry }: Props)
     // Panel tetap ada sampai terjemahan ditampilkan, supaya teks yang sedang dibaca tidak meloncat.
     return unseen ? <Panel>Terjemahan sudah siap. Teks di bawah ini masih bahasa {original}.</Panel> : null;
   }
-  if (state === 'asli') return null;
+  if (state === 'asli')
+    return page.untranslated ? <Panel action={<FixRights page={page} />}>Bab ini belum diterjemahkan. {page.untranslated}</Panel> : null;
   if (state === 'terkunci') return <Locked page={page} />;
   const failed = state === 'gagal';
   const text = offline
@@ -51,13 +52,22 @@ export function ChapterStatus({ page, status, offline, unseen, onRetry }: Props)
   );
 }
 
-function Locked({ page: { sourceUrl, kind } }: { page: ChapterPage }) {
+/** Hanya untuk admin, karena pembaca tidak menerima `untranslated`. */
+const FixRights = ({ page }: { page: ChapterPage }) => (
+  <Link href={`/admin/karya/${page.novelId}#izin`} className="link">
+    Atur izin karya
+  </Link>
+);
+
+function Locked({ page }: { page: ChapterPage }) {
+  const { sourceUrl, kind, untranslated } = page;
   return (
     <section className="flex flex-col items-start gap-4 rounded-sm border border-line bg-elevated p-6 font-ui text-body">
       <Icon name="lock" size={24} className="text-muted" />
       <h2 className="font-display text-headline-md">Isi bab tidak tersedia di sini</h2>
       <p className="text-muted">
-        {kind === 'komik' ? 'Halaman komiknya' : 'Teksnya'} belum punya izin untuk disimpan atau diterjemahkan di sini.
+        {kind === 'komik' ? 'Halaman komiknya' : 'Teksnya'} belum punya izin untuk ditampilkan di sini.
+        {untranslated && ` ${untranslated}`}
         {sourceUrl ? ' Bab ini bisa dibaca di situs aslinya.' : ''}
       </p>
       {sourceUrl && (
@@ -66,6 +76,7 @@ function Locked({ page: { sourceUrl, kind } }: { page: ChapterPage }) {
           Baca di situs aslinya
         </a>
       )}
+      {untranslated && <FixRights page={page} />}
     </section>
   );
 }
